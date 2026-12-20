@@ -75,6 +75,11 @@ export function SplashIntro({
   );
 
   const exitingRef = useRef(false);
+  const onFinishRef = useRef(onFinish);
+  useEffect(() => {
+    onFinishRef.current = onFinish;
+  }, [onFinish]);
+
   const pointRefs = useRef<Array<SVGCircleElement | null>>([]);
   const outlineRefs = useRef<Array<SVGPathElement | null>>([]);
   const innerRefs = useRef<Array<SVGPathElement | null>>([]);
@@ -87,8 +92,8 @@ export function SplashIntro({
     if (exitingRef.current) return;
     exitingRef.current = true;
     setExiting(true);
-    setTimeout(onFinish, 220);
-  }, [onFinish]);
+    setTimeout(() => onFinishRef.current(), 220);
+  }, []);
 
   const isStatic = reduced || mode === "fade";
 
@@ -105,16 +110,17 @@ export function SplashIntro({
     const totalSec = 5.2;
 
     const applyFrame = (t: number) => {
-      // 1. 14 scattered points (0.0s..1.04s stagger, 1.4s settle)
+      // 1. 14 scattered points (0.0s..0.85s stagger, 1.4s settle)
+      // Give every dot a gentle initial presence so frame 0 is never blank.
       POINTS.forEach((p, i) => {
         const el = pointRefs.current[i];
         if (!el) return;
-        const delay = i * 0.08;
+        const delay = i * 0.06;
         const prog = progress(t, delay, 1.4);
         const cx = p.x + p.ox * (1 - prog);
         const cy = p.y + p.oy * (1 - prog);
-        const r = 1.6 + 1.6 * prog;
-        const opacity = t >= delay ? 0.35 + 0.65 * prog : 0;
+        const r = 2.0 + 1.2 * prog;
+        const opacity = 0.25 + 0.75 * prog;
         el.setAttribute("cx", cx.toFixed(2));
         el.setAttribute("cy", cy.toFixed(2));
         el.setAttribute("r", r.toFixed(2));
@@ -262,11 +268,11 @@ export function SplashIntro({
                 }}
                 cx={isStatic ? p.x : p.x + p.ox}
                 cy={isStatic ? p.y : p.y + p.oy}
-                r={isStatic ? 3.2 : 1.6}
+                r={isStatic ? 3.2 : 2.0}
                 fill="#35603F"
                 stroke="#FFFFFF"
                 strokeWidth={1.2}
-                style={{ opacity: isStatic ? 1 : 0 }}
+                style={{ opacity: isStatic ? 1 : 0.25 }}
               />
             ))}
           </g>

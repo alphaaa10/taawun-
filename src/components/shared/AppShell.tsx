@@ -1,14 +1,30 @@
 "use client";
 
 import React, { startTransition, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useUiStore } from "@/store/ui-store";
 import { SplashIntro } from "./SplashIntro";
 import { BottomTabBar } from "./BottomTabBar";
 import { OfflineBanner } from "./OfflineBanner";
 import { ToastViewport } from "@/components/ui/overlays";
-import { AuthSheet } from "./AuthSheet";
-import { DevControlsDrawer } from "./DevControlsDrawer";
+
+const AuthSheet = dynamic(
+  () => import("./AuthSheet").then((m) => ({ default: m.AuthSheet })),
+  { ssr: false },
+);
+
+function NoopDevDrawer() {
+  return null;
+}
+
+const DevControlsDrawer =
+  process.env.NODE_ENV !== "production"
+    ? dynamic(
+        () => import("./DevControlsDrawer").then((m) => ({ default: m.DevControlsDrawer })),
+        { ssr: false },
+      )
+    : NoopDevDrawer;
 
 const SESSION_SPLASH_KEY = "taawun_session_splash_shown";
 
@@ -18,6 +34,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const hasCompletedSplash = useUiStore((s) => s.hasCompletedSplash);
   const hasCompletedOnboarding = useUiStore((s) => s.hasCompletedOnboarding);
   const setHasCompletedSplash = useUiStore((s) => s.setHasCompletedSplash);
+  const authSheetOpen = useUiStore((s) => s.authSheetOpen);
+  const devDrawerOpen = useUiStore((s) => s.devDrawerOpen);
+  const setDevDrawerOpen = useUiStore((s) => s.setDevDrawerOpen);
 
   // Start veiled on "/" so Home never flashes before the splash decision runs
   const [splashState, setSplashState] = useState<"checking" | "full" | "fade" | "done">(
@@ -30,8 +49,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let bgTimer = 0;
+    let idleId: number | null = null;
+    let decideRaf = 0;
+
+    const scheduleBackgroundMount = (delayMs: number) => {
+      bgTimer = window.setTimeout(() => {
+        if ("requestIdleCallback" in window) {
+          idleId = window.requestIdleCallback(
+            () => {
+              startTransition(() => setMountChildren(true));
+            },
+            { timeout: 800 },
+          );
+        } else {
+          startTransition(() => setMountChildren(true));
+        }
+      }, delayMs);
+    };
 
     const decide = () => {
+      if (process.env.NODE_ENV !== "production") {
+        const spDev = new URLSearchParams(window.location.search);
+        if (spDev.get("dev") === "1") {
+          setDevDrawerOpen(true);
+        }
+      }
+
       if (pathname !== "/") {
         setSplashState("done");
         setMountChildren(true);
@@ -68,19 +111,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // 1. Start the intro immediately with an unblocked main thread
+      const nextMode = completedBefore ? "fade" : "full";
       setRunId((n) => n + 1);
-      setSplashState(completedBefore ? "fade" : "full");
+      setSplashState(nextMode);
 
-      // 2. Mount and load the real app in the background as a low-priority transition
-      bgTimer = window.setTimeout(() => {
-        startTransition(() => {
-          setMountChildren(true);
-        });
-      }, 250);
+      // Load Home quietly in the background after the intro is well underway
+      scheduleBackgroundMount(nextMode === "full" ? 1200 : 150);
     };
 
-    const timer = setTimeout(decide, 0);
+    decideRaf = window.requestAnimationFrame(decide);
 
     const onReplay = () => {
       window.sessionStorage.setItem(SESSION_SPLASH_KEY, "1");
@@ -90,8 +129,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("taawun:replay-splash", onReplay);
 
     return () => {
-      clearTimeout(timer);
+      window.cancelAnimationFrame(decideRaf);
       window.clearTimeout(bgTimer);
+      if (idleId !== null && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleId);
+      }
       window.removeEventListener("taawun:replay-splash", onReplay);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -120,8 +162,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="flex-1 min-w-0">{mountChildren ? children : null}</main>
         <BottomTabBar />
         <ToastViewport />
-        <AuthSheet />
-        <DevControlsDrawer />
+        {authSheetOpen ? <AuthSheet /> : null}
+        {devDrawerOpen ? <DevControlsDrawer /> : null}
       </div>
 
       {/* Prevents Home flash before splash mounts */}
