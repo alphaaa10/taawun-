@@ -47,3 +47,7 @@ This document records engineering and product decisions made during Phase 1 (and
 
 ## D-012: Notifications Honesty in Phase 1
 - **Decision:** `/me/notifications` builds the complete UI for per-prayer reminders, janaza alerts/radius, masjid announcements, and campaign updates, plus a local browser `Notification` API demo button where supported. It clearly explains that background reminders when the app is closed require the installed Capacitor app.
+
+## D-013: Play full splash intro on every new tab session
+- **Decision:** Play the full 5.2 s connecting-dots dome intro on every new tab (`sessionStorage` scoped) rather than switching to the 1.2 s static fade after the first visit, while keeping tap-to-skip and `prefers-reduced-motion` static fallback (600 ms).
+- **Why:** Explicitly requested by the owner so every cold launch showcases the Taawun dome animation.

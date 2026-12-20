@@ -98,25 +98,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       window.sessionStorage.setItem(SESSION_SPLASH_KEY, "1");
 
-      let completedBefore = false;
-      if (!replayRequested) {
-        try {
-          const raw = window.localStorage.getItem("taawun_ui_v1");
-          if (raw) {
-            const parsed = JSON.parse(raw) as { state?: { hasCompletedSplash?: boolean } };
-            completedBefore = Boolean(parsed.state?.hasCompletedSplash);
-          }
-        } catch {
-          completedBefore = false;
-        }
-      }
-
-      const nextMode = completedBefore ? "fade" : "full";
+      // Play the full connecting-dots intro on every new tab session (tap anywhere to skip).
+      // Reduced motion is still strictly honored inside SplashIntro.
       setRunId((n) => n + 1);
-      setSplashState(nextMode);
+      setSplashState("full");
 
       // Load Home quietly in the background after the intro is well underway
-      scheduleBackgroundMount(nextMode === "full" ? 1200 : 150);
+      scheduleBackgroundMount(1200);
     };
 
     decideRaf = window.requestAnimationFrame(decide);
