@@ -31,7 +31,7 @@ export const MOCK_USER_IDS = {
 export interface MockDatabaseState {
   version: number;
   currentUserId: string | null;
-  currentRole: "guest" | "user" | "business_owner" | "volunteer" | "masjid_admin" | "moderator" | "admin";
+  currentRole: "guest" | "user" | "business_owner" | "volunteer" | "masjid_admin" | "moderator" | "admin" | "super_admin";
   profiles: Profile[];
   categories: Category[];
   businesses: Business[];

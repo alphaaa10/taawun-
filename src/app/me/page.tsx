@@ -15,6 +15,7 @@ import {
   IconFileText,
 } from "@tabler/icons-react";
 import { APP_CONFIG } from "@/config/app";
+import { getActiveDataSource } from "@/data";
 import { useSession, useSignOut } from "@/hooks/use-queries";
 import { useUiStore } from "@/store/ui-store";
 import { Avatar, Button, Card } from "@/components/ui/primitives";
@@ -52,7 +53,12 @@ export default function MePage() {
     { href: "/me/settings", label: "Settings", icon: IconSettings },
   ];
 
-  const canModerate = session?.role === "moderator" || session?.role === "admin";
+  const canModerate =
+    session?.role === "moderator" ||
+    session?.role === "admin" ||
+    session?.role === "super_admin";
+  const isSuperAdmin = session?.role === "super_admin";
+  const dataSource = getActiveDataSource();
 
   return (
     <div className="space-y-5 px-4 pb-24 pt-5 pt-safe">
@@ -121,7 +127,7 @@ export default function MePage() {
           >
             <span className="flex items-center gap-3 text-[15px] font-medium text-[var(--green-dark)]">
               <IconShieldCheck size={20} stroke={1.8} className="text-[var(--green)]" />
-              Moderator queue
+              {isSuperAdmin ? "Super admin console" : "Moderator queue"}
             </span>
             <IconChevronRight size={18} stroke={1.7} className="text-[var(--ink-2)]" />
           </Link>
@@ -167,7 +173,7 @@ export default function MePage() {
         onClick={handleVersionTap}
         className="mx-auto block text-center text-[12px] text-[var(--ink-2)] cursor-default select-none"
       >
-        Taawun v{APP_CONFIG.version} · Phase 1 (Mock data)
+        Taawun v{APP_CONFIG.version} · {dataSource === "supabase" ? "Supabase connected" : "Mock data"}
         {process.env.NODE_ENV !== "production" ? " · Triple-tap for demo controls" : ""}
       </button>
     </div>

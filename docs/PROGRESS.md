@@ -1,16 +1,27 @@
 # Taawun — Build Progress
 
 ## Phase 1 (Mock Data Layer & Complete UI) — Complete
+- All routes, design system, 14-point geometric dome intro (plays on every new tab session), mock repositories, unit tests, `supabase/setup.sql`, and `docs/SUPABASE_SETUP.md`.
+
+## Phase 2 (Supabase Integration, Security & Docs) — Complete
 
 ### Done
-- Scaffolded Next.js 16.5.3 (App Router, strict TypeScript) + Tailwind CSS v4 + `@serwist/next` PWA with exact pinned versions.
-- Design system (`src/app/globals.css`), `next/font/google` subsetted fonts (`Plus Jakarta Sans`, `Noto Sans Devanagari`, `Noto Naskh Arabic`, `Noto Nastaliq Urdu`), static `.app-bg` grid, logical CSS properties for future Urdu RTL.
-- `next-intl` client-side message setup (`messages/en.json`, `messages/README.md`).
-- Shared UI component library (`src/components/ui/*` and `src/components/shared/*`) including `<SplashIntro />` (exact 14-point geometric dome SVG), `<PrayerHeroCard />`, `<QiblaDial />`, `<SafeMapView />`, `<HoursEditor />`, `<ImageUploader />`, `<ReportDialog />`, `<OfflineBanner />`, `<BottomTabBar />`, `<AuthSheet />`, and dev-only `<DevControlsDrawer />`.
-- Domain types & Zod schemas (`src/domain/*`), pure logic utilities (`src/lib/*`), 14 repository interfaces (`src/data/repositories/*`), rich fake Vasai-Virar mock seed (~40 businesses across all 8 categories & statuses, ~60 reviews, 6 masjids, 5 campaigns, 8 help requests, 6 volunteers with tasks, 10 announcements including live janaza notice), and TanStack Query hooks.
-- Every Phase 1 route built: `/onboarding`, `/`, `/explore`, `/explore/search`, `/explore/c/[slug]`, `/business/[id]`, `/business/new`, `/business/[id]/edit`, `/charity`, `/charity/campaigns`, `/charity/campaigns/[id]`, `/charity/give/[targetId]`, `/charity/need-help`, `/charity/volunteer`, `/charity/zakat`, `/masjid`, `/masjid/qibla`, `/masjid/announcements`, `/masjid/[id]`, `/masjid/claim/[id]`, `/masjid/[id]/manage`, `/me`, `/me/businesses`, `/me/favorites`, `/me/help`, `/me/volunteer`, `/me/notifications`, `/me/settings`, `/admin`, `/auth`, `/legal/terms`, `/legal/privacy`, `/legal/guidelines`, `/~offline`.
-- Unit tests (`tests/unit/core-logic.test.ts` — 13/13 passing) and Playwright smoke test suite (`tests/e2e/smoke.spec.ts`).
-- Section 11 deliverables: `supabase/setup.sql`, `supabase/seed_demo.sql`, `supabase/tests/rls_checks.sql`, `docs/SUPABASE_SETUP.md`, `docs/DECISIONS.md`, `.env.example`.
+- Installed pinned `@supabase/supabase-js@2.120.1` and `@supabase/ssr@0.12.7`.
+- Added incremental migration `supabase/migrations/001_super_admin_and_phase2_fixes.sql` (`super_admin` role, `is_super_admin()`, `admin_set_role()`, `health_check()`, upgraded `search_businesses` & `nearby_masjids` RPCs).
+- Added `supabase/bootstrap_admins.sql` (1 `admin` + 1 `super_admin`), `supabase/seed_one_per_section.sql` (1 obviously fake `is_demo` example per section), upgraded `supabase/tests/rls_checks.sql`, and optional Edge Function template `supabase/functions/delete-account/index.ts`.
+- Implemented all 14 Supabase repository adapters (`src/data/supabase/repositories.ts`) with retry/backoff, friendly error translation, PostGIS RPC search/nearby masjids, Storage upload + signed URLs for private buckets.
+- Wired `src/data/index.ts` factory to default to `supabase` when env keys are present (`mock` still explicit for tests & offline dev).
+- Wired Google OAuth + Email OTP/magic link + first sign-in display-name prompt + action resume in `AuthSheet.tsx` and `/auth`.
+- Added dev-only `/dev/health` diagnostics page.
+- Added Realtime announcements & live janaza alerts hook (`src/hooks/use-realtime-announcements.ts`) with 60 s polling fallback.
+- Added optional OneSignal stub (`src/lib/push.ts`) behind `NEXT_PUBLIC_ENABLE_PUSH` + `docs/ONESIGNAL_SETUP.md`.
+- Upgraded `/admin` with **Super admin** Roles tab (`admin_set_role` RPC).
+- Added security headers + CSP in `next.config.ts`, `.github/workflows/keepalive.yml` (twice-weekly `ping()`), and `.github/workflows/ci.yml`.
+- Wrote `docs/APP_FLOW.md` (with Mermaid diagrams) and `docs/QA_CHECKLIST.md`.
 
-### Waiting on User
-- Owner to follow `docs/SUPABASE_SETUP.md` (steps 1–6) and reply **"Supabase ready"** to begin Phase 2.
+### Next (User Actions)
+1. Run `supabase/migrations/001_super_admin_and_phase2_fixes.sql` in Supabase SQL Editor.
+2. Sign in once with your two accounts (or add them in Supabase Auth → Users), then run `supabase/bootstrap_admins.sql` with your real emails to create 1 `admin` and 1 `super_admin`.
+3. Run `supabase/seed_one_per_section.sql` to populate one demo item in each section.
+4. Set `NEXT_PUBLIC_DATA_SOURCE=supabase` in `.env` (or `.env.local`).
+5. Visit `http://localhost:3000/dev/health` in dev mode to confirm every check is green.

@@ -44,7 +44,9 @@ export interface AuthSession {
 export interface AuthRepo {
   getSession(): Promise<AuthSession | null>;
   signInDemo(role?: UserRole): Promise<AuthSession>;
+  signInWithGoogle(): Promise<void>;
   signInWithEmailOtp(email: string): Promise<{ sent: boolean }>;
+  verifyEmailOtp(email: string, token: string): Promise<AuthSession | null>;
   signOut(): Promise<void>;
   deleteAccount(): Promise<void>;
   switchDemoRole(role: UserRole): Promise<AuthSession | null>;
@@ -63,6 +65,8 @@ export interface ProfileRepo {
   ): Promise<Follow[]>;
   blockUser(blockerId: string, blockedUserId: string): Promise<void>;
   getBlockedUserIds(blockerId: string): Promise<string[]>;
+  listAllProfiles(): Promise<Profile[]>;
+  adminSetRole(targetUserId: string, newRole: Profile["role"]): Promise<Profile>;
 }
 
 export interface BusinessRepo {

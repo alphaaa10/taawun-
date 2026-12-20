@@ -65,8 +65,26 @@ export function createMockRepositories(): TaawunRepositories {
           return { userId: profile.id, role: db.currentRole, profile };
         });
       },
+      async signInWithGoogle() {
+        await withMockLatency(() => {
+          const db = getMockState();
+          db.currentUserId = MOCK_USER_IDS.demoUser;
+          db.currentRole = "user";
+          persistMockState();
+        });
+      },
       async signInWithEmailOtp(_email: string) {
         return withMockLatency(() => ({ sent: true }));
+      },
+      async verifyEmailOtp(_email: string, _token: string) {
+        return withMockLatency(() => {
+          const db = getMockState();
+          const profile = db.profiles.find((p) => p.id === MOCK_USER_IDS.demoUser) ?? db.profiles[0]!;
+          db.currentUserId = profile.id;
+          db.currentRole = "user";
+          persistMockState();
+          return { userId: profile.id, role: "user" as const, profile };
+        });
       },
       async signOut() {
         return withMockLatency(() => {
@@ -192,6 +210,20 @@ export function createMockRepositories(): TaawunRepositories {
             .blocks.filter((b) => b.blockerId === blockerId)
             .map((b) => b.blockedUserId),
         );
+      },
+      async listAllProfiles() {
+        return withMockLatency(() => [...getMockState().profiles]);
+      },
+      async adminSetRole(targetUserId: string, newRole: Profile["role"]) {
+        return withMockLatency(() => {
+          const db = getMockState();
+          const idx = db.profiles.findIndex((p) => p.id === targetUserId);
+          if (idx === -1) throw new Error("Profile not found");
+          const updated: Profile = { ...db.profiles[idx]!, role: newRole };
+          db.profiles[idx] = updated;
+          persistMockState();
+          return updated;
+        });
       },
     },
 

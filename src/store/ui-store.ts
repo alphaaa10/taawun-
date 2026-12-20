@@ -25,6 +25,7 @@ interface UiState {
   toasts: ToastItem[];
   devDrawerOpen: boolean;
   authSheetOpen: boolean;
+  pendingAuthAction: (() => void) | null;
 
   setHasCompletedSplash: (v: boolean) => void;
   setHasCompletedOnboarding: (v: boolean) => void;
@@ -42,7 +43,8 @@ interface UiState {
   pushToast: (message: string, tone?: ToastItem["tone"]) => void;
   dismissToast: (id: string) => void;
   setDevDrawerOpen: (v: boolean) => void;
-  setAuthSheetOpen: (v: boolean) => void;
+  setAuthSheetOpen: (v: boolean, onSuccess?: (() => void) | null) => void;
+  consumePendingAuthAction: () => void;
 }
 
 export const useUiStore = create<UiState>()(
@@ -61,6 +63,7 @@ export const useUiStore = create<UiState>()(
       toasts: [],
       devDrawerOpen: false,
       authSheetOpen: false,
+      pendingAuthAction: null,
 
       setHasCompletedSplash: (v) => set({ hasCompletedSplash: v }),
       setHasCompletedOnboarding: (v) => set({ hasCompletedOnboarding: v }),
@@ -96,7 +99,16 @@ export const useUiStore = create<UiState>()(
       dismissToast: (id) =>
         set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) })),
       setDevDrawerOpen: (v) => set({ devDrawerOpen: v }),
-      setAuthSheetOpen: (v) => set({ authSheetOpen: v }),
+      setAuthSheetOpen: (v, onSuccess) =>
+        set({
+          authSheetOpen: v,
+          pendingAuthAction: v ? (onSuccess ?? null) : null,
+        }),
+      consumePendingAuthAction: () => {
+        const fn = get().pendingAuthAction;
+        set({ pendingAuthAction: null });
+        if (fn) fn();
+      },
     }),
     {
       name: "taawun_ui_v1",

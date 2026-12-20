@@ -29,6 +29,7 @@ import { useActiveLocation, useUiStore } from "@/store/ui-store";
 import { getGregorianDate, getHijriDate } from "@/lib/prayer";
 import { formatInr, formatRelativeDays } from "@/lib/format";
 import { formatDistanceKm } from "@/lib/geo";
+import { useRealtimeAnnouncements } from "@/hooks/use-realtime-announcements";
 import { PrayerHeroCard } from "@/components/shared/PrayerHeroCard";
 import { LocationSheet } from "@/components/shared/LocationSheet";
 import { SearchBar } from "@/components/ui/navigation";
@@ -44,6 +45,7 @@ export default function HomePage() {
   const [locOpen, setLocOpen] = useState(false);
 
   const { data: session } = useSession();
+  useRealtimeAnnouncements();
   const { data: myMasjid } = useMasjid(primaryMasjidId, lat, lng);
   const { data: categories } = useCategories();
   const { data: follows } = useFollows(session?.userId);

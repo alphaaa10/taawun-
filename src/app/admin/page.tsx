@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { repos } from "@/data";
 import {
   useClaims,
   useModerateBusiness,
@@ -10,25 +12,37 @@ import {
   useResolveReport,
   useSession,
 } from "@/hooks/use-queries";
+import type { Profile } from "@/domain/types";
 import { useUiStore } from "@/store/ui-store";
 import { TopBar } from "@/components/ui/navigation";
 import { Button, Card, SegmentedControl, Skeleton } from "@/components/ui/primitives";
 import { Badge, EmptyState } from "@/components/ui/feedback";
 
 export default function AdminQueuePage() {
+  const qc = useQueryClient();
   const { data: session } = useSession();
   const { data: pendingBiz, isLoading: bizLoading } = usePendingBusinesses();
   const { data: claims, isLoading: claimsLoading } = useClaims();
   const { data: reports, isLoading: repLoading } = useOpenReports();
+
+  const isSuperAdmin = session?.role === "super_admin";
+  const allowed =
+    session?.role === "moderator" ||
+    session?.role === "admin" ||
+    isSuperAdmin;
+
+  const { data: users } = useQuery({
+    queryKey: ["adminProfiles"],
+    queryFn: () => repos.profile.listAllProfiles(),
+    enabled: isSuperAdmin,
+  });
 
   const modBiz = useModerateBusiness();
   const modClaim = useModerateClaim();
   const resolveRep = useResolveReport();
   const pushToast = useUiStore((s) => s.pushToast);
 
-  const [tab, setTab] = useState<"businesses" | "claims" | "reports">("businesses");
-
-  const allowed = session?.role === "moderator" || session?.role === "admin";
+  const [tab, setTab] = useState<"businesses" | "claims" | "reports" | "roles">("businesses");
 
   if (!allowed) {
     return (
@@ -37,7 +51,7 @@ export default function AdminQueuePage() {
         <div className="p-4">
           <EmptyState
             title="Moderator access only"
-            description="In Phase 1 dev builds, open Demo Controls (?dev=1 or triple-tap version in Me) and switch to Moderator."
+            description="Sign in with a moderator, admin, or super admin account."
           />
         </div>
       </div>
@@ -46,13 +60,17 @@ export default function AdminQueuePage() {
 
   return (
     <div className="pb-24">
-      <TopBar title="Moderator queue" backHref="/me" />
+      <TopBar
+        title={isSuperAdmin ? "Super admin console" : "Moderator queue"}
+        backHref="/me"
+      />
       <div className="space-y-4 p-4">
-        <SegmentedControl<"businesses" | "claims" | "reports">
+        <SegmentedControl<"businesses" | "claims" | "reports" | "roles">
           options={[
             { value: "businesses", label: `Listings (${pendingBiz?.length ?? 0})` },
             { value: "claims", label: `Claims (${(claims ?? []).filter((c) => c.status === "pending").length})` },
             { value: "reports", label: `Reports (${reports?.length ?? 0})` },
+            ...(isSuperAdmin ? [{ value: "roles" as const, label: "Roles" }] : []),
           ]}
           value={tab}
           onChange={setTab}
@@ -204,6 +222,46 @@ export default function AdminQueuePage() {
               ))}
             </div>
           )
+        ) : null}
+
+        {tab === "roles" && isSuperAdmin ? (
+          <div className="space-y-3">
+            <p className="text-[13px] text-[var(--ink-2)]">
+              Super admin only: assign or remove moderators and admins.
+            </p>
+            {(users ?? []).map((u) => (
+              <Card key={u.id} className="flex items-center justify-between gap-3 p-3.5">
+                <div className="min-w-0">
+                  <div className="truncate text-[14px] font-semibold text-[var(--ink)]">
+                    {u.displayName || "Unnamed user"}
+                  </div>
+                  <div className="truncate text-[12px] text-[var(--ink-2)]">
+                    {u.id.slice(0, 8)} · {u.areaText}
+                  </div>
+                </div>
+                <select
+                  aria-label={`Role for ${u.displayName}`}
+                  value={u.role}
+                  onChange={async (e) => {
+                    const newRole = e.target.value as Profile["role"];
+                    try {
+                      await repos.profile.adminSetRole(u.id, newRole);
+                      qc.invalidateQueries({ queryKey: ["adminProfiles"] });
+                      pushToast(`Updated role to ${newRole}`, "success");
+                    } catch (err) {
+                      pushToast(err instanceof Error ? err.message : "Could not update role", "danger");
+                    }
+                  }}
+                  className="min-h-10 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[13px]"
+                >
+                  <option value="user">user</option>
+                  <option value="moderator">moderator</option>
+                  <option value="admin">admin</option>
+                  <option value="super_admin">super_admin</option>
+                </select>
+              </Card>
+            ))}
+          </div>
         ) : null}
       </div>
     </div>

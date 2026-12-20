@@ -51,3 +51,15 @@ This document records engineering and product decisions made during Phase 1 (and
 ## D-013: Play full splash intro on every new tab session
 - **Decision:** Play the full 5.2 s connecting-dots dome intro on every new tab (`sessionStorage` scoped) rather than switching to the 1.2 s static fade after the first visit, while keeping tap-to-skip and `prefers-reduced-motion` static fallback (600 ms).
 - **Why:** Explicitly requested by the owner so every cold launch showcases the Taawun dome animation.
+
+## D-014: Super Admin & Safe Account Bootstrap
+- **Decision:** Added `super_admin` via incremental migration `001_super_admin_and_phase2_fixes.sql` with `admin_set_role()` RPC and `prevent_role_escalation()` trigger. Never hardcoded emails/passwords or used a service-role key in the app; admins are promoted using `supabase/bootstrap_admins.sql` after creating accounts in Supabase Auth.
+- **Why:** Complies with strict no-secrets and least-privilege rules while supporting separate `admin` and `super_admin` accounts.
+
+## D-015: Auto-detect Supabase in Repository Factory
+- **Decision:** `src/data/index.ts` selects `supabase` when `NEXT_PUBLIC_DATA_SOURCE=supabase` OR when Supabase public env variables are present (unless `NEXT_PUBLIC_DATA_SOURCE=mock` is explicitly set for tests/CI).
+- **Why:** Satisfies Phase 2 requirement to default to Supabase when configured while keeping CI/unit tests fast on `mock`.
+
+## D-016: Optional Auth Hard-Delete Edge Function Template
+- **Decision:** In-app Delete my account runs the security-definer `delete_my_account()` RPC (removes private help requests, soft-deletes listings, deletes profile, signs out). Hard-deleting the `auth.users` row requires the optional `supabase/functions/delete-account/index.ts` Edge Function with `SUPABASE_SERVICE_ROLE_KEY` stored only as a Supabase secret.
+- **Why:** Keeps service-role privileges completely out of the client app and repo.

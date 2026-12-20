@@ -5,7 +5,8 @@ export type UserRole =
   | "volunteer"
   | "masjid_admin"
   | "moderator"
-  | "admin";
+  | "admin"
+  | "super_admin";
 
 export type LanguageCode = "en" | "hi" | "ur" | "mr";
 
@@ -63,7 +64,7 @@ export interface Profile {
   areaText: string;
   localityId: string;
   language: LanguageCode;
-  role: "user" | "moderator" | "admin";
+  role: "user" | "moderator" | "admin" | "super_admin";
   prayerMethod: PrayerMethodId;
   asrSchool: AsrSchoolId;
   prayerAdjustments: PrayerAdjustments;
