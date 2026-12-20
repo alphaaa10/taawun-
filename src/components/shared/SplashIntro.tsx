@@ -56,6 +56,7 @@ export function SplashIntro({
   onFinish: () => void;
 }) {
   const [exiting, setExiting] = useState(false);
+  const [started, setStarted] = useState(false);
   const [reduced] = useState(() =>
     typeof window !== "undefined"
       ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -70,13 +71,45 @@ export function SplashIntro({
     setTimeout(onFinish, 220);
   }, [onFinish]);
 
+  // Wait for two animation frames (after hydration/paint) before starting
+  // the animation clock so the intro always plays cleanly from 0.0s.
   useEffect(() => {
+    let raf1 = 0;
+    let raf2 = 0;
+    let fallbackTimer = 0;
+    let cancelled = false;
+
+    const begin = () => {
+      if (cancelled) return;
+      setStarted(true);
+    };
+
+    fallbackTimer = window.setTimeout(begin, 350);
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        window.clearTimeout(fallbackTimer);
+        begin();
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(fallbackTimer);
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, []);
+
+  // Only start the auto-finish countdown once the animation actually begins
+  useEffect(() => {
+    if (!started) return;
     const duration = reduced ? 600 : mode === "fade" ? 1200 : 5200;
     const timer = setTimeout(finish, duration);
     return () => clearTimeout(timer);
-  }, [mode, reduced, finish]);
+  }, [started, mode, reduced, finish]);
 
   const isStatic = reduced || mode === "fade";
+  const playState = started ? "running" : "paused";
 
   return (
     <div
@@ -105,7 +138,7 @@ export function SplashIntro({
             style={
               isStatic
                 ? { opacity: 1 }
-                : { animationDelay: "3.3s", animationDuration: "0.9s" }
+                : { animationDelay: "3.3s", animationDuration: "0.9s", animationPlayState: playState }
             }
           />
           <rect
@@ -119,7 +152,7 @@ export function SplashIntro({
             style={
               isStatic
                 ? { opacity: 1 }
-                : { animationDelay: "3.3s", animationDuration: "0.9s" }
+                : { animationDelay: "3.3s", animationDuration: "0.9s", animationPlayState: playState }
             }
           />
 
@@ -134,7 +167,7 @@ export function SplashIntro({
                 style={
                   isStatic
                     ? { opacity: 1 }
-                    : { animationDelay: `${(1.9 + i * 0.08).toFixed(2)}s` }
+                    : { animationDelay: `${(1.9 + i * 0.08).toFixed(2)}s`, animationPlayState: playState }
                 }
               />
             ))}
@@ -154,7 +187,7 @@ export function SplashIntro({
                   style={
                     isStatic
                       ? { opacity: 0.85 }
-                      : { animationDelay: `${(2.35 + i * 0.08).toFixed(2)}s` }
+                      : { animationDelay: `${(2.35 + i * 0.08).toFixed(2)}s`, animationPlayState: playState }
                   }
                 />
               );
@@ -180,6 +213,7 @@ export function SplashIntro({
                         "--ox": `${p.ox}px`,
                         "--oy": `${p.oy}px`,
                         animationDelay: `${(i * 0.08).toFixed(2)}s`,
+                        animationPlayState: playState,
                       } as React.CSSProperties)
                 }
               />
@@ -192,7 +226,7 @@ export function SplashIntro({
             style={
               isStatic
                 ? { opacity: 1 }
-                : { animationDelay: "4.0s", animationDuration: "0.5s" }
+                : { animationDelay: "4.0s", animationDuration: "0.5s", animationPlayState: playState }
             }
           >
             <circle cx="100" cy="33" r="6" fill="#D8B982" />
@@ -203,7 +237,7 @@ export function SplashIntro({
         {/* Wordmark rising at 4.2s */}
         <div
           className={`mt-5 text-center ${isStatic ? "" : "splash-wordmark"}`}
-          style={isStatic ? { opacity: 1 } : { animationDelay: "4.2s" }}
+          style={isStatic ? { opacity: 1 } : { animationDelay: "4.2s", animationPlayState: playState }}
         >
           <div className="text-[30px] font-medium tracking-[1px] text-[var(--ink)]">
             Taawun
