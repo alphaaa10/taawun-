@@ -138,7 +138,18 @@ export function DevControlsDrawer() {
           />
         </div>
 
-        <div className="border-t border-[var(--border)] pt-3">
+        <div className="space-y-2 border-t border-[var(--border)] pt-3">
+          <Button
+            variant="secondary"
+            fullWidth
+            onClick={() => {
+              window.sessionStorage.removeItem("taawun_session_splash_shown");
+              setOpen(false);
+              window.dispatchEvent(new CustomEvent("taawun:replay-splash"));
+            }}
+          >
+            Replay intro animation
+          </Button>
           <Button
             variant="danger"
             fullWidth

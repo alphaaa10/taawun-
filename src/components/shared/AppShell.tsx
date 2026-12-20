@@ -24,24 +24,52 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // Only show splash on cold launch at root (never block deep links / automated tests)
     if (pathname !== "/") return;
-    const alreadyInSession = window.sessionStorage.getItem(SESSION_SPLASH_KEY) === "1";
-    if (alreadyInSession) return;
-    window.sessionStorage.setItem(SESSION_SPLASH_KEY, "1");
-
-    const skipForAutomation = new URLSearchParams(window.location.search).get("skipSplash") === "1";
-    if (skipForAutomation) {
-      setHasCompletedSplash(true);
-      return;
-    }
 
     const timer = setTimeout(() => {
-      if (!hasCompletedSplash) {
-        setSplashMode("full");
-      } else {
-        setSplashMode("fade");
+      const skipForAutomation =
+        new URLSearchParams(window.location.search).get("skipSplash") === "1";
+      if (skipForAutomation) {
+        setHasCompletedSplash(true);
+        return;
       }
+
+      const replayRequested =
+        new URLSearchParams(window.location.search).get("splash") === "1";
+
+      if (!replayRequested && window.sessionStorage.getItem(SESSION_SPLASH_KEY) === "1") {
+        return;
+      }
+
+      window.sessionStorage.setItem(SESSION_SPLASH_KEY, "1");
+
+      let completedBefore = hasCompletedSplash;
+      if (!replayRequested) {
+        try {
+          const raw = window.localStorage.getItem("taawun_ui_v1");
+          if (raw) {
+            const parsed = JSON.parse(raw) as { state?: { hasCompletedSplash?: boolean } };
+            if (parsed.state?.hasCompletedSplash) completedBefore = true;
+          }
+        } catch {
+          // ignore storage errors
+        }
+      } else {
+        completedBefore = false;
+      }
+
+      setSplashMode(completedBefore ? "fade" : "full");
     }, 0);
-    return () => clearTimeout(timer);
+
+    const onReplay = () => {
+      window.sessionStorage.setItem(SESSION_SPLASH_KEY, "1");
+      setSplashMode("full");
+    };
+    window.addEventListener("taawun:replay-splash", onReplay);
+
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("taawun:replay-splash", onReplay);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

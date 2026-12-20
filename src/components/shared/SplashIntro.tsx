@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 const POINTS = [
@@ -58,19 +58,20 @@ export function SplashIntro({
 }) {
   const reduced = useReducedMotion();
   const [exiting, setExiting] = useState(false);
+  const exitingRef = useRef(false);
 
-  const finish = () => {
-    if (exiting) return;
+  const finish = useCallback(() => {
+    if (exitingRef.current) return;
+    exitingRef.current = true;
     setExiting(true);
     setTimeout(onFinish, 200);
-  };
+  }, [onFinish]);
 
   useEffect(() => {
     const duration = reduced ? 600 : mode === "fade" ? 1200 : 5100;
     const timer = setTimeout(finish, duration);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, reduced]);
+  }, [mode, reduced, finish]);
 
   const isStatic = Boolean(reduced) || mode === "fade";
 
