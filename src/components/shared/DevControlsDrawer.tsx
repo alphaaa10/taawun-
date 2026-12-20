@@ -41,6 +41,7 @@ export function DevControlsDrawer() {
   const [autoApprove, setAutoApprove] = useState(false);
   const [simOffline, setSimOfflineState] = useState(false);
   const [simSlow, setSimSlowState] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
@@ -56,6 +57,7 @@ export function DevControlsDrawer() {
       setAutoApprove(getMockState().autoApproveSubmissions);
       setSimOfflineState(getSimulatedOffline());
       setSimSlowState(getSimulatedSlowNetwork());
+      setReducedMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     }, 0);
     return () => clearTimeout(t);
   }, [open]);
@@ -139,6 +141,11 @@ export function DevControlsDrawer() {
         </div>
 
         <div className="space-y-2 border-t border-[var(--border)] pt-3">
+          {reducedMotion ? (
+            <p className="rounded-xl bg-[var(--cream)] p-2.5 text-[12px] text-[var(--cream-ink)]">
+              Reduced motion is ON in your OS/browser settings, so the intro shows the static finished dome for 600 ms.
+            </p>
+          ) : null}
           <Button
             variant="secondary"
             fullWidth

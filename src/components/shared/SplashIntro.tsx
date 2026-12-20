@@ -48,6 +48,18 @@ const INNER_EDGES: Array<[string, string]> = [
   ["P10", "P12"],
 ];
 
+function clamp01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function easeOutCubic(t: number): number {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function progress(elapsedSec: number, startSec: number, durationSec: number): number {
+  return easeOutCubic(clamp01((elapsedSec - startSec) / durationSec));
+}
+
 export function SplashIntro({
   mode = "full",
   onFinish,
@@ -56,13 +68,20 @@ export function SplashIntro({
   onFinish: () => void;
 }) {
   const [exiting, setExiting] = useState(false);
-  const [started, setStarted] = useState(false);
   const [reduced] = useState(() =>
     typeof window !== "undefined"
       ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
       : false,
   );
+
   const exitingRef = useRef(false);
+  const pointRefs = useRef<Array<SVGCircleElement | null>>([]);
+  const outlineRefs = useRef<Array<SVGPathElement | null>>([]);
+  const innerRefs = useRef<Array<SVGPathElement | null>>([]);
+  const domeRef = useRef<SVGPolygonElement | null>(null);
+  const baseRef = useRef<SVGRectElement | null>(null);
+  const crescentRef = useRef<SVGGElement | null>(null);
+  const wordmarkRef = useRef<HTMLDivElement | null>(null);
 
   const finish = useCallback(() => {
     if (exitingRef.current) return;
@@ -71,41 +90,92 @@ export function SplashIntro({
     setTimeout(onFinish, 220);
   }, [onFinish]);
 
-  // Wait one animation frame after mount before starting the CSS clock so it
-  // begins crisply at 0.0s with an unblocked main thread.
-  useEffect(() => {
-    let raf = 0;
-    let fallbackTimer = 0;
-    let cancelled = false;
-
-    const begin = () => {
-      if (cancelled) return;
-      setStarted(true);
-    };
-
-    fallbackTimer = window.setTimeout(begin, 120);
-    raf = window.requestAnimationFrame(() => {
-      window.clearTimeout(fallbackTimer);
-      begin();
-    });
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(fallbackTimer);
-      window.cancelAnimationFrame(raf);
-    };
-  }, []);
-
-  // Only start the auto-finish countdown once the animation actually begins
-  useEffect(() => {
-    if (!started) return;
-    const duration = reduced ? 600 : mode === "fade" ? 1200 : 5200;
-    const timer = setTimeout(finish, duration);
-    return () => clearTimeout(timer);
-  }, [started, mode, reduced, finish]);
-
   const isStatic = reduced || mode === "fade";
-  const playState = started ? "running" : "paused";
+
+  // Direct requestAnimationFrame timeline driving SVG attributes (no CSS keyframe quirks,
+  // zero React re-renders per frame, guaranteed start from exact 0.00s).
+  useEffect(() => {
+    if (isStatic) {
+      const timer = setTimeout(finish, reduced ? 600 : 1200);
+      return () => clearTimeout(timer);
+    }
+
+    let raf = 0;
+    let startTime: number | null = null;
+    const totalSec = 5.2;
+
+    const applyFrame = (t: number) => {
+      // 1. 14 scattered points (0.0s..1.04s stagger, 1.4s settle)
+      POINTS.forEach((p, i) => {
+        const el = pointRefs.current[i];
+        if (!el) return;
+        const delay = i * 0.08;
+        const prog = progress(t, delay, 1.4);
+        const cx = p.x + p.ox * (1 - prog);
+        const cy = p.y + p.oy * (1 - prog);
+        const r = 1.6 + 1.6 * prog;
+        const opacity = t >= delay ? 0.35 + 0.65 * prog : 0;
+        el.setAttribute("cx", cx.toFixed(2));
+        el.setAttribute("cy", cy.toFixed(2));
+        el.setAttribute("r", r.toFixed(2));
+        el.style.opacity = opacity.toFixed(3);
+      });
+
+      // 2. Outline lines draw themselves (1.9s staggered, 0.6s each)
+      OUTLINE_PATHS.forEach((_d, i) => {
+        const el = outlineRefs.current[i];
+        if (!el) return;
+        const delay = 1.9 + i * 0.08;
+        const prog = progress(t, delay, 0.6);
+        el.setAttribute("stroke-dashoffset", (1 - prog).toFixed(4));
+        el.style.opacity = prog > 0 ? "1" : "0";
+      });
+
+      // 3. Inner lattice lines draw (2.35s staggered, 0.6s each)
+      INNER_EDGES.forEach((_e, i) => {
+        const el = innerRefs.current[i];
+        if (!el) return;
+        const delay = 2.35 + i * 0.06;
+        const prog = progress(t, delay, 0.6);
+        el.setAttribute("stroke-dashoffset", (1 - prog).toFixed(4));
+        el.style.opacity = (prog > 0 ? 0.85 : 0).toFixed(3);
+      });
+
+      // 4. Dome fill + base bar fade in (3.3s, 0.9s)
+      const domeProg = progress(t, 3.3, 0.9);
+      if (domeRef.current) domeRef.current.style.opacity = domeProg.toFixed(3);
+      if (baseRef.current) baseRef.current.style.opacity = domeProg.toFixed(3);
+
+      // 5. Champagne crescent fades in (4.0s, 0.5s)
+      const cresProg = progress(t, 4.0, 0.5);
+      if (crescentRef.current) crescentRef.current.style.opacity = cresProg.toFixed(3);
+
+      // 6. Wordmark rises in (4.2s, 0.6s)
+      const wmProg = progress(t, 4.2, 0.6);
+      if (wordmarkRef.current) {
+        wordmarkRef.current.style.opacity = wmProg.toFixed(3);
+        wordmarkRef.current.style.transform = `translateY(${((1 - wmProg) * 12).toFixed(2)}px)`;
+      }
+    };
+
+    // Paint frame 0 immediately so dots start from scattered positions
+    applyFrame(0);
+
+    const tick = (now: number) => {
+      if (exitingRef.current) return;
+      if (startTime === null) startTime = now;
+      const elapsedSec = (now - startTime) / 1000;
+      applyFrame(elapsedSec);
+      if (elapsedSec >= totalSec) {
+        finish();
+        return;
+      }
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [isStatic, reduced, finish]);
 
   return (
     <div
@@ -128,28 +198,20 @@ export function SplashIntro({
         >
           {/* Dome fill polygon (3.3s fade in) */}
           <polygon
+            ref={domeRef}
             points="50,110 56.7,85 75,66.7 100,60 125,66.7 143.3,85 150,110"
             fill="#35603F"
-            className={isStatic ? undefined : "splash-fade"}
-            style={
-              isStatic
-                ? { opacity: 1 }
-                : { animationDelay: "3.3s", animationDuration: "0.9s", animationPlayState: playState }
-            }
+            style={{ opacity: isStatic ? 1 : 0 }}
           />
           <rect
+            ref={baseRef}
             x="46"
             y="110"
             width="108"
             height="7"
             rx="3"
             fill="#25452E"
-            className={isStatic ? undefined : "splash-fade"}
-            style={
-              isStatic
-                ? { opacity: 1 }
-                : { animationDelay: "3.3s", animationDuration: "0.9s", animationPlayState: playState }
-            }
+            style={{ opacity: isStatic ? 1 : 0 }}
           />
 
           {/* Outline lines (1.9s staggered) */}
@@ -157,19 +219,19 @@ export function SplashIntro({
             {OUTLINE_PATHS.map((d, i) => (
               <path
                 key={d}
+                ref={(el) => {
+                  outlineRefs.current[i] = el;
+                }}
                 d={d}
                 pathLength={1}
-                className={isStatic ? undefined : "splash-line"}
-                style={
-                  isStatic
-                    ? { opacity: 1 }
-                    : { animationDelay: `${(1.9 + i * 0.08).toFixed(2)}s`, animationPlayState: playState }
-                }
+                strokeDasharray={1}
+                strokeDashoffset={isStatic ? 0 : 1}
+                style={{ opacity: isStatic ? 1 : 0 }}
               />
             ))}
           </g>
 
-          {/* Inner lines */}
+          {/* Inner lattice lines (2.35s staggered) */}
           <g stroke="#A9CDB0" strokeWidth="1.1" strokeLinecap="round" fill="none">
             {INNER_EDGES.map(([a, b], i) => {
               const p1 = pt(a);
@@ -177,14 +239,14 @@ export function SplashIntro({
               return (
                 <path
                   key={`${a}-${b}`}
+                  ref={(el) => {
+                    innerRefs.current[i] = el;
+                  }}
                   d={`M${p1.x},${p1.y} L${p2.x},${p2.y}`}
                   pathLength={1}
-                  className={isStatic ? undefined : "splash-line"}
-                  style={
-                    isStatic
-                      ? { opacity: 0.85 }
-                      : { animationDelay: `${(2.35 + i * 0.08).toFixed(2)}s`, animationPlayState: playState }
-                  }
+                  strokeDasharray={1}
+                  strokeDashoffset={isStatic ? 0 : 1}
+                  style={{ opacity: isStatic ? 0.85 : 0 }}
                 />
               );
             })}
@@ -195,36 +257,22 @@ export function SplashIntro({
             {POINTS.map((p, i) => (
               <circle
                 key={p.id}
-                cx={p.x}
-                cy={p.y}
-                r={3.2}
+                ref={(el) => {
+                  pointRefs.current[i] = el;
+                }}
+                cx={isStatic ? p.x : p.x + p.ox}
+                cy={isStatic ? p.y : p.y + p.oy}
+                r={isStatic ? 3.2 : 1.6}
                 fill="#35603F"
                 stroke="#FFFFFF"
                 strokeWidth={1.2}
-                className={isStatic ? undefined : "splash-point"}
-                style={
-                  isStatic
-                    ? { opacity: 1 }
-                    : ({
-                        "--ox": `${p.ox}px`,
-                        "--oy": `${p.oy}px`,
-                        animationDelay: `${(i * 0.08).toFixed(2)}s`,
-                        animationPlayState: playState,
-                      } as React.CSSProperties)
-                }
+                style={{ opacity: isStatic ? 1 : 0 }}
               />
             ))}
           </g>
 
           {/* Champagne crescent (4.0s) */}
-          <g
-            className={isStatic ? undefined : "splash-fade"}
-            style={
-              isStatic
-                ? { opacity: 1 }
-                : { animationDelay: "4.0s", animationDuration: "0.5s", animationPlayState: playState }
-            }
-          >
+          <g ref={crescentRef} style={{ opacity: isStatic ? 1 : 0 }}>
             <circle cx="100" cy="33" r="6" fill="#D8B982" />
             <circle cx="102.5" cy="32" r="5" fill="#F6F6FC" />
           </g>
@@ -232,8 +280,12 @@ export function SplashIntro({
 
         {/* Wordmark rising at 4.2s */}
         <div
-          className={`mt-5 text-center ${isStatic ? "" : "splash-wordmark"}`}
-          style={isStatic ? { opacity: 1 } : { animationDelay: "4.2s", animationPlayState: playState }}
+          ref={wordmarkRef}
+          className="mt-5 text-center"
+          style={{
+            opacity: isStatic ? 1 : 0,
+            transform: isStatic ? "translateY(0px)" : "translateY(12px)",
+          }}
         >
           <div className="text-[30px] font-medium tracking-[1px] text-[var(--ink)]">
             Taawun
