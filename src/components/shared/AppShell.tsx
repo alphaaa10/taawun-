@@ -19,50 +19,57 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const hasCompletedOnboarding = useUiStore((s) => s.hasCompletedOnboarding);
   const setHasCompletedSplash = useUiStore((s) => s.setHasCompletedSplash);
 
-  const [splashMode, setSplashMode] = useState<"none" | "full" | "fade">("none");
+  // Start veiled on "/" so Home never flashes before the splash decision runs
+  const [splashState, setSplashState] = useState<"checking" | "full" | "fade" | "done">(
+    pathname === "/" ? "checking" : "done",
+  );
+  const [runId, setRunId] = useState(0);
 
   useEffect(() => {
-    // Only show splash on cold launch at root (never block deep links / automated tests)
-    if (pathname !== "/") return;
-
-    const timer = setTimeout(() => {
-      const skipForAutomation =
-        new URLSearchParams(window.location.search).get("skipSplash") === "1";
-      if (skipForAutomation) {
-        setHasCompletedSplash(true);
+    const decide = () => {
+      if (pathname !== "/") {
+        setSplashState("done");
         return;
       }
 
-      const replayRequested =
-        new URLSearchParams(window.location.search).get("splash") === "1";
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get("skipSplash") === "1") {
+        setHasCompletedSplash(true);
+        setSplashState("done");
+        return;
+      }
 
+      const replayRequested = sp.get("splash") === "1";
       if (!replayRequested && window.sessionStorage.getItem(SESSION_SPLASH_KEY) === "1") {
+        setSplashState("done");
         return;
       }
 
       window.sessionStorage.setItem(SESSION_SPLASH_KEY, "1");
 
-      let completedBefore = hasCompletedSplash;
+      let completedBefore = false;
       if (!replayRequested) {
         try {
           const raw = window.localStorage.getItem("taawun_ui_v1");
           if (raw) {
             const parsed = JSON.parse(raw) as { state?: { hasCompletedSplash?: boolean } };
-            if (parsed.state?.hasCompletedSplash) completedBefore = true;
+            completedBefore = Boolean(parsed.state?.hasCompletedSplash);
           }
         } catch {
-          // ignore storage errors
+          completedBefore = false;
         }
-      } else {
-        completedBefore = false;
       }
 
-      setSplashMode(completedBefore ? "fade" : "full");
-    }, 0);
+      setRunId((n) => n + 1);
+      setSplashState(completedBefore ? "fade" : "full");
+    };
+
+    const timer = setTimeout(decide, 0);
 
     const onReplay = () => {
       window.sessionStorage.setItem(SESSION_SPLASH_KEY, "1");
-      setSplashMode("full");
+      setRunId((n) => n + 1);
+      setSplashState("full");
     };
     window.addEventListener("taawun:replay-splash", onReplay);
 
@@ -75,12 +82,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const handleSplashFinish = () => {
     const wasFirstEver = !hasCompletedSplash;
-    setSplashMode("none");
+    setSplashState("done");
     setHasCompletedSplash(true);
     if (wasFirstEver && !hasCompletedOnboarding) {
       router.replace("/onboarding");
     }
   };
+
+  const showCover = splashState === "checking";
+  const showSplash = splashState === "full" || splashState === "fade";
 
   return (
     <div className="app-bg min-h-dvh w-full">
@@ -92,8 +102,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <AuthSheet />
         <DevControlsDrawer />
       </div>
-      {splashMode !== "none" ? (
-        <SplashIntro mode={splashMode} onFinish={handleSplashFinish} />
+
+      {/* Prevents Home flash before splash mounts */}
+      {showCover ? (
+        <div aria-hidden="true" className="app-bg fixed inset-0 z-[99]" />
+      ) : null}
+
+      {showSplash ? (
+        <SplashIntro key={runId} mode={splashState} onFinish={handleSplashFinish} />
       ) : null}
     </div>
   );

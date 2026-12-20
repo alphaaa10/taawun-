@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
 
 const POINTS = [
   { id: "P0", x: 50, y: 110, ox: -56, oy: 42 },
@@ -56,27 +55,31 @@ export function SplashIntro({
   mode?: "full" | "fade";
   onFinish: () => void;
 }) {
-  const reduced = useReducedMotion();
   const [exiting, setExiting] = useState(false);
+  const [reduced] = useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      : false,
+  );
   const exitingRef = useRef(false);
 
   const finish = useCallback(() => {
     if (exitingRef.current) return;
     exitingRef.current = true;
     setExiting(true);
-    setTimeout(onFinish, 200);
+    setTimeout(onFinish, 220);
   }, [onFinish]);
 
   useEffect(() => {
-    const duration = reduced ? 600 : mode === "fade" ? 1200 : 5100;
+    const duration = reduced ? 600 : mode === "fade" ? 1200 : 5200;
     const timer = setTimeout(finish, duration);
     return () => clearTimeout(timer);
   }, [mode, reduced, finish]);
 
-  const isStatic = Boolean(reduced) || mode === "fade";
+  const isStatic = reduced || mode === "fade";
 
   return (
-    <motion.div
+    <div
       role="button"
       tabIndex={0}
       aria-label="Skip intro"
@@ -84,10 +87,8 @@ export function SplashIntro({
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " " || e.key === "Escape") finish();
       }}
-      initial={{ opacity: 1 }}
-      animate={{ opacity: exiting ? 0 : 1 }}
-      transition={{ duration: 0.2 }}
-      className="app-bg fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 cursor-pointer select-none"
+      className="app-bg fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 cursor-pointer select-none transition-opacity duration-200 ease-out"
+      style={{ opacity: exiting ? 0 : 1 }}
     >
       <div className="flex flex-col items-center">
         <svg
@@ -97,42 +98,43 @@ export function SplashIntro({
           aria-hidden="true"
         >
           {/* Dome fill polygon (3.3s fade in) */}
-          <motion.polygon
+          <polygon
             points="50,110 56.7,85 75,66.7 100,60 125,66.7 143.3,85 150,110"
             fill="#35603F"
-            initial={{ opacity: isStatic ? 1 : 0 }}
-            animate={{ opacity: 1 }}
-            transition={
-              isStatic ? { duration: mode === "fade" && !reduced ? 0.5 : 0 } : { delay: 3.3, duration: 0.9, ease: "easeOut" }
+            className={isStatic ? undefined : "splash-fade"}
+            style={
+              isStatic
+                ? { opacity: 1 }
+                : { animationDelay: "3.3s", animationDuration: "0.9s" }
             }
           />
-          <motion.rect
+          <rect
             x="46"
             y="110"
             width="108"
             height="7"
             rx="3"
             fill="#25452E"
-            initial={{ opacity: isStatic ? 1 : 0 }}
-            animate={{ opacity: 1 }}
-            transition={
-              isStatic ? { duration: mode === "fade" && !reduced ? 0.5 : 0 } : { delay: 3.3, duration: 0.9, ease: "easeOut" }
+            className={isStatic ? undefined : "splash-fade"}
+            style={
+              isStatic
+                ? { opacity: 1 }
+                : { animationDelay: "3.3s", animationDuration: "0.9s" }
             }
           />
 
           {/* Outline lines (1.9s staggered) */}
           <g stroke="#35603F" strokeWidth="1.6" strokeLinecap="round" fill="none">
             {OUTLINE_PATHS.map((d, i) => (
-              <motion.path
+              <path
                 key={d}
                 d={d}
                 pathLength={1}
-                initial={isStatic ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0.2 }}
-                animate={{ pathLength: 1, opacity: 1 }}
-                transition={
+                className={isStatic ? undefined : "splash-line"}
+                style={
                   isStatic
-                    ? { duration: 0 }
-                    : { delay: 1.9 + i * 0.08, duration: 0.6, ease: "easeOut" }
+                    ? { opacity: 1 }
+                    : { animationDelay: `${(1.9 + i * 0.08).toFixed(2)}s` }
                 }
               />
             ))}
@@ -144,26 +146,25 @@ export function SplashIntro({
               const p1 = pt(a);
               const p2 = pt(b);
               return (
-                <motion.path
+                <path
                   key={`${a}-${b}`}
                   d={`M${p1.x},${p1.y} L${p2.x},${p2.y}`}
                   pathLength={1}
-                  initial={isStatic ? { pathLength: 1, opacity: 0.85 } : { pathLength: 0, opacity: 0 }}
-                  animate={{ pathLength: 1, opacity: 0.85 }}
-                  transition={
+                  className={isStatic ? undefined : "splash-line"}
+                  style={
                     isStatic
-                      ? { duration: 0 }
-                      : { delay: 2.35 + i * 0.08, duration: 0.6, ease: "easeOut" }
+                      ? { opacity: 0.85 }
+                      : { animationDelay: `${(2.35 + i * 0.08).toFixed(2)}s` }
                   }
                 />
               );
             })}
           </g>
 
-          {/* 14 scattered points settling into place (0–1.0s stagger) */}
+          {/* 14 scattered points settling into place (0–1.0s stagger, 1.4s settle) */}
           <g>
             {POINTS.map((p, i) => (
-              <motion.circle
+              <circle
                 key={p.id}
                 cx={p.x}
                 cy={p.y}
@@ -171,42 +172,38 @@ export function SplashIntro({
                 fill="#35603F"
                 stroke="#FFFFFF"
                 strokeWidth={1.2}
-                initial={
+                className={isStatic ? undefined : "splash-point"}
+                style={
                   isStatic
-                    ? { opacity: 1, x: 0, y: 0, scale: 1 }
-                    : { opacity: 0, x: p.ox, y: p.oy, scale: 0.4 }
-                }
-                animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
-                transition={
-                  isStatic
-                    ? { duration: 0 }
-                    : {
-                        delay: i * 0.08,
-                        duration: 1.4,
-                        ease: [0.22, 1, 0.36, 1],
-                      }
+                    ? { opacity: 1 }
+                    : ({
+                        "--ox": `${p.ox}px`,
+                        "--oy": `${p.oy}px`,
+                        animationDelay: `${(i * 0.08).toFixed(2)}s`,
+                      } as React.CSSProperties)
                 }
               />
             ))}
           </g>
 
           {/* Champagne crescent (4.0s) */}
-          <motion.g
-            initial={{ opacity: isStatic ? 1 : 0 }}
-            animate={{ opacity: 1 }}
-            transition={isStatic ? { duration: 0 } : { delay: 4.0, duration: 0.5, ease: "easeOut" }}
+          <g
+            className={isStatic ? undefined : "splash-fade"}
+            style={
+              isStatic
+                ? { opacity: 1 }
+                : { animationDelay: "4.0s", animationDuration: "0.5s" }
+            }
           >
             <circle cx="100" cy="33" r="6" fill="#D8B982" />
             <circle cx="102.5" cy="32" r="5" fill="#F6F6FC" />
-          </motion.g>
+          </g>
         </svg>
 
         {/* Wordmark rising at 4.2s */}
-        <motion.div
-          className="mt-5 text-center"
-          initial={isStatic ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={isStatic ? { duration: 0 } : { delay: 4.2, duration: 0.6, ease: "easeOut" }}
+        <div
+          className={`mt-5 text-center ${isStatic ? "" : "splash-wordmark"}`}
+          style={isStatic ? { opacity: 1 } : { animationDelay: "4.2s" }}
         >
           <div className="text-[30px] font-medium tracking-[1px] text-[var(--ink)]">
             Taawun
@@ -217,7 +214,7 @@ export function SplashIntro({
           >
             السلام عليكم
           </div>
-        </motion.div>
+        </div>
       </div>
 
       <span className="sr-only">Tap anywhere to skip</span>
@@ -226,6 +223,6 @@ export function SplashIntro({
           Tap anywhere to skip
         </span>
       ) : null}
-    </motion.div>
+    </div>
   );
 }
