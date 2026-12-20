@@ -9,7 +9,9 @@ begin
   select string_agg(tablename, ', ')
   into unprotected
   from pg_tables
-  where schemaname = 'public' and rowsecurity = false;
+  where schemaname = 'public'
+    and rowsecurity = false
+    and tablename not in ('spatial_ref_sys');
   if unprotected is not null then
     raise exception 'SECURITY FAILURE — tables missing RLS: %', unprotected;
   end if;

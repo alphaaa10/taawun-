@@ -101,7 +101,9 @@ as $$
     'tables_without_rls', coalesce((
       select jsonb_agg(tablename order by tablename)
       from pg_tables
-      where schemaname = 'public' and rowsecurity = false
+      where schemaname = 'public'
+        and rowsecurity = false
+        and tablename not in ('spatial_ref_sys')
     ), '[]'::jsonb),
     'categories_count', (select count(*) from public.categories),
     'buckets_count', (
