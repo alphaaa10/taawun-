@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+:root {
+  --page: #F6F6FC;
+  --grid: #E4E6F4;
+  --surface: #FFFFFF;
+  --border: #E2E5F2;
+  --border-strong: #D9DCEC;
+  --ink: #1E2A4A;
+  --ink-2: #5E6B85;
+  --indigo: #2B3A67;
+  --indigo-hover: #243158;
+  --green: #35603F;
+  --green-dark: #25452E;
+  --green-tint: #E4EFE6;
+  --sage: #A9CDB0;
+  --sky: #A9D0EE;
+  --powder: #CFE3F5;
+  --blush: #F9E3E6;
+  --blush-ink: #9A4A5C;
+  --mint: #DDF1EA;
+  --mint-ink: #1F5545;
+  --cream: #FBF7F0;
+  --cream-ink: #7A5C2E;
+  --champagne: #D8B982;
+  --urgent-bg: #F6E3C4;
+  --urgent-ink: #7A4A10;
+  --danger: #B94A48;
+  --danger-bg: #FBE7E5;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-grid: var(--grid);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-indigo: var(--indigo);
+  --color-indigo-hover: var(--indigo-hover);
+  --color-green: var(--green);
+  --color-green-dark: var(--green-dark);
+  --color-green-tint: var(--green-tint);
+  --color-sage: var(--sage);
+  --color-sky: var(--sky);
+  --color-powder: var(--powder);
+  --color-blush: var(--blush);
+  --color-blush-ink: var(--blush-ink);
+  --color-mint: var(--mint);
+  --color-mint-ink: var(--mint-ink);
+  --color-cream: var(--cream);
+  --color-cream-ink: var(--cream-ink);
+  --color-champagne: var(--champagne);
+  --color-urgent-bg: var(--urgent-bg);
+  --color-urgent-ink: var(--urgent-ink);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+
+  --font-sans: var(--font-plus-jakarta), var(--font-noto-devanagari), system-ui, sans-serif;
+  --font-arabic: var(--font-noto-arabic), "Noto Naskh Arabic", serif;
+  --font-urdu: var(--font-noto-urdu), "Noto Nastaliq Urdu", serif;
+}
+
+html,
+body {
+  background-color: var(--page);
+  color: var(--ink);
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: var(--font-plus-jakarta), var(--font-noto-devanagari), system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  text-rendering: optimizeLegibility;
+}
+
+.app-bg {
+  background-color: var(--page);
+  background-image:
+    linear-gradient(to right, var(--grid) 0.8px, transparent 0.8px),
+    linear-gradient(to bottom, var(--grid) 0.8px, transparent 0.8px);
+  background-size: 24px 24px;
+}
+
+.font-arabic {
+  font-family: var(--font-noto-arabic), "Noto Naskh Arabic", serif;
+}
+
+.font-urdu {
+  font-family: var(--font-noto-urdu), "Noto Nastaliq Urdu", serif;
+}
+
+/* Focus rings for WCAG AA keyboard navigation */
+:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+
+/* Safe area padding for iOS/Capacitor */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Calm horizontal scrollbars hidden on mobile carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Respect reduced motion strictly */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Leaflet overrides to match Taawun design system */
+.leaflet-container {
+  font-family: var(--font-plus-jakarta), system-ui, sans-serif;
+  background: var(--page);
+  z-index: 1;
+}
