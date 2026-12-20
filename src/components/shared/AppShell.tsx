@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { startTransition, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useUiStore } from "@/store/ui-store";
 import { SplashIntro } from "./SplashIntro";
@@ -23,12 +23,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [splashState, setSplashState] = useState<"checking" | "full" | "fade" | "done">(
     pathname === "/" ? "checking" : "done",
   );
+  // Defer mounting the app underneath "/" while the intro launches so Home loads
+  // quietly in the background without ever blocking or lagging the intro animation.
+  const [mountChildren, setMountChildren] = useState(pathname !== "/");
   const [runId, setRunId] = useState(0);
 
   useEffect(() => {
+    let bgTimer = 0;
+
     const decide = () => {
       if (pathname !== "/") {
         setSplashState("done");
+        setMountChildren(true);
         return;
       }
 
@@ -36,12 +42,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (sp.get("skipSplash") === "1") {
         setHasCompletedSplash(true);
         setSplashState("done");
+        setMountChildren(true);
         return;
       }
 
       const replayRequested = sp.get("splash") === "1";
       if (!replayRequested && window.sessionStorage.getItem(SESSION_SPLASH_KEY) === "1") {
         setSplashState("done");
+        setMountChildren(true);
         return;
       }
 
@@ -60,8 +68,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }
       }
 
+      // 1. Start the intro immediately with an unblocked main thread
       setRunId((n) => n + 1);
       setSplashState(completedBefore ? "fade" : "full");
+
+      // 2. Mount and load the real app in the background as a low-priority transition
+      bgTimer = window.setTimeout(() => {
+        startTransition(() => {
+          setMountChildren(true);
+        });
+      }, 250);
     };
 
     const timer = setTimeout(decide, 0);
@@ -75,6 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     return () => {
       clearTimeout(timer);
+      window.clearTimeout(bgTimer);
       window.removeEventListener("taawun:replay-splash", onReplay);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -82,6 +99,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const handleSplashFinish = () => {
     const wasFirstEver = !hasCompletedSplash;
+    setMountChildren(true);
     setSplashState("done");
     setHasCompletedSplash(true);
     if (wasFirstEver && !hasCompletedOnboarding) {
@@ -94,9 +112,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app-bg min-h-dvh w-full">
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-[var(--page)]/40 sm:border-x sm:border-[var(--border)]">
+      <div
+        aria-hidden={showSplash || showCover}
+        className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-[var(--page)]/40 sm:border-x sm:border-[var(--border)]"
+      >
         <OfflineBanner />
-        <main className="flex-1 min-w-0">{children}</main>
+        <main className="flex-1 min-w-0">{mountChildren ? children : null}</main>
         <BottomTabBar />
         <ToastViewport />
         <AuthSheet />

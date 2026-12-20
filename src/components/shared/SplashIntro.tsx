@@ -71,11 +71,10 @@ export function SplashIntro({
     setTimeout(onFinish, 220);
   }, [onFinish]);
 
-  // Wait for two animation frames (after hydration/paint) before starting
-  // the animation clock so the intro always plays cleanly from 0.0s.
+  // Wait one animation frame after mount before starting the CSS clock so it
+  // begins crisply at 0.0s with an unblocked main thread.
   useEffect(() => {
-    let raf1 = 0;
-    let raf2 = 0;
+    let raf = 0;
     let fallbackTimer = 0;
     let cancelled = false;
 
@@ -84,19 +83,16 @@ export function SplashIntro({
       setStarted(true);
     };
 
-    fallbackTimer = window.setTimeout(begin, 350);
-    raf1 = window.requestAnimationFrame(() => {
-      raf2 = window.requestAnimationFrame(() => {
-        window.clearTimeout(fallbackTimer);
-        begin();
-      });
+    fallbackTimer = window.setTimeout(begin, 120);
+    raf = window.requestAnimationFrame(() => {
+      window.clearTimeout(fallbackTimer);
+      begin();
     });
 
     return () => {
       cancelled = true;
       window.clearTimeout(fallbackTimer);
-      window.cancelAnimationFrame(raf1);
-      window.cancelAnimationFrame(raf2);
+      window.cancelAnimationFrame(raf);
     };
   }, []);
 
