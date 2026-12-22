@@ -3,14 +3,27 @@
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { IconCash, IconHanger, IconPackage } from "@tabler/icons-react";
 import { useCampaigns } from "@/hooks/use-queries";
 import type { CharityCategory } from "@/domain/types";
 import { daysUntil, formatInr } from "@/lib/format";
 import { TopBar } from "@/components/ui/navigation";
-import { Card, Chip, Skeleton } from "@/components/ui/primitives";
+import { Card, Chip, Skeleton, Tile } from "@/components/ui/primitives";
 import { Badge, EmptyState, ErrorState, VerifiedBadge } from "@/components/ui/feedback";
 
 type FilterId = "all" | CharityCategory | "completed";
+
+const GIVE_OPTIONS: Array<{
+  id: CharityCategory;
+  label: string;
+  sub: string;
+  tint: "powder" | "blush" | "mint";
+  icon: typeof IconCash;
+}> = [
+  { id: "money", label: "Money", sub: "Talib-e-Ilm & funds", tint: "powder", icon: IconCash },
+  { id: "clothes", label: "Clothes", sub: "Outfits & blankets", tint: "blush", icon: IconHanger },
+  { id: "food_supply", label: "Food Supply", sub: "Dry ration kits", tint: "mint", icon: IconPackage },
+];
 
 const CAT_LABELS: Record<CharityCategory, string> = {
   money: "Money",
@@ -28,6 +41,7 @@ function CampaignsListInner() {
       : "all",
   );
 
+  const active = (campaigns ?? []).filter((c) => c.status === "live");
   const items = (campaigns ?? []).filter((c) => {
     if (filter === "all") return true;
     if (filter === "completed") return c.status === "completed";
@@ -36,8 +50,37 @@ function CampaignsListInner() {
 
   return (
     <div className="pb-24">
-      <TopBar title="Campaigns" backHref="/charity" />
+      <TopBar title="I want to give" subtitle="Choose Money, Clothes, or Food Supply" backHref="/charity" />
       <div className="space-y-4 p-4">
+        {/* 3 prominent giving options inside "I want to give" */}
+        <div className="grid grid-cols-3 gap-2.5">
+          {GIVE_OPTIONS.map((opt) => {
+            const Icon = opt.icon;
+            const selected = filter === opt.id;
+            const count = active.filter((c) => c.charityCategory === opt.id).length;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setFilter(selected ? "all" : opt.id)}
+                className={`flex flex-col items-center rounded-2xl border p-3 text-center transition-transform duration-150 active:scale-[0.98] cursor-pointer ${
+                  selected
+                    ? "border-[var(--indigo)] bg-[var(--powder)]/35"
+                    : "border-[var(--border)] bg-[var(--surface)]"
+                }`}
+              >
+                <Tile tint={opt.tint} className="h-10 w-10">
+                  <Icon size={20} stroke={1.8} />
+                </Tile>
+                <div className="mt-2 text-[14px] font-semibold text-[var(--ink)]">{opt.label}</div>
+                <div className="mt-0.5 text-[11px] leading-tight text-[var(--ink-2)]">
+                  {count} active
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
           {[
             { id: "all", label: "All" },
