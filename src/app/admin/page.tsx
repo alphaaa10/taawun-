@@ -8,23 +8,26 @@ import {
   useClaims,
   useModerateBusiness,
   useModerateClaim,
+  useNearbyMasjids,
   useOpenReports,
   usePendingBusinesses,
   useResolveReport,
   useSession,
 } from "@/hooks/use-queries";
+import { useActiveLocation, useUiStore } from "@/store/ui-store";
 import type { Profile } from "@/domain/types";
-import { useUiStore } from "@/store/ui-store";
 import { TopBar } from "@/components/ui/navigation";
-import { Button, Card, SegmentedControl, Skeleton } from "@/components/ui/primitives";
+import { Button, Card, Chip, Skeleton } from "@/components/ui/primitives";
 import { Badge, EmptyState } from "@/components/ui/feedback";
 
 export default function AdminQueuePage() {
   const qc = useQueryClient();
+  const { lat, lng } = useActiveLocation();
   const { data: session } = useSession();
   const { data: pendingBiz, isLoading: bizLoading } = usePendingBusinesses();
   const { data: claims, isLoading: claimsLoading } = useClaims();
   const { data: reports, isLoading: repLoading } = useOpenReports();
+  const { data: masjids, isLoading: masjidsLoading } = useNearbyMasjids(lat, lng, 100);
 
   const isSuperAdmin = session?.role === "super_admin";
   const allowed =
@@ -43,7 +46,7 @@ export default function AdminQueuePage() {
   const resolveRep = useResolveReport();
   const pushToast = useUiStore((s) => s.pushToast);
 
-  const [tab, setTab] = useState<"businesses" | "claims" | "reports" | "roles">("businesses");
+  const [tab, setTab] = useState<"businesses" | "claims" | "reports" | "masjids" | "roles">("businesses");
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
 
   if (!allowed) {
@@ -67,16 +70,19 @@ export default function AdminQueuePage() {
         backHref="/me"
       />
       <div className="space-y-4 p-4">
-        <SegmentedControl<"businesses" | "claims" | "reports" | "roles">
-          options={[
-            { value: "businesses", label: `Listings (${pendingBiz?.length ?? 0})` },
-            { value: "claims", label: `Claims (${(claims ?? []).filter((c) => c.status === "pending").length})` },
-            { value: "reports", label: `Reports (${reports?.length ?? 0})` },
-            ...(isSuperAdmin ? [{ value: "roles" as const, label: "Roles" }] : []),
-          ]}
-          value={tab}
-          onChange={setTab}
-        />
+        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5" role="tablist" aria-label="Admin sections">
+          {[
+            { id: "businesses" as const, label: `Listings (${pendingBiz?.length ?? 0})` },
+            { id: "claims" as const, label: `Claims (${(claims ?? []).filter((c) => c.status === "pending").length})` },
+            { id: "reports" as const, label: `Reports (${reports?.length ?? 0})` },
+            { id: "masjids" as const, label: `Masjids (${masjids?.length ?? 0})` },
+            ...(isSuperAdmin ? [{ id: "roles" as const, label: "Roles" }] : []),
+          ].map((t) => (
+            <Chip key={t.id} selected={tab === t.id} onClick={() => setTab(t.id)}>
+              {t.label}
+            </Chip>
+          ))}
+        </div>
 
         {tab === "businesses" ? (
           bizLoading ? (
@@ -273,6 +279,35 @@ export default function AdminQueuePage() {
                       Dismiss
                     </Button>
                   </div>
+                </Card>
+              ))}
+            </div>
+          )
+        ) : null}
+
+        {tab === "masjids" ? (
+          masjidsLoading ? (
+            <Skeleton className="h-32 rounded-2xl" />
+          ) : (masjids?.length ?? 0) === 0 ? (
+            <EmptyState title="No verified masjids found yet." />
+          ) : (
+            <div className="space-y-3">
+              <p className="text-[13px] text-[var(--ink-2)]">
+                Select any masjid to update jamaat times, post announcements/janaza notices, confirm donations, or review private help requests.
+              </p>
+              {masjids!.map((m) => (
+                <Card key={m.id} className="flex items-center justify-between gap-3 p-4">
+                  <div className="min-w-0">
+                    <h2 className="truncate text-[15px] font-semibold text-[var(--ink)]">
+                      {m.name}
+                    </h2>
+                    <p className="truncate text-[12px] text-[var(--ink-2)]">
+                      {m.locality} · {m.city}
+                    </p>
+                  </div>
+                  <Link href={`/masjid/${m.id}/manage`} className="shrink-0">
+                    <Button size="sm">Manage</Button>
+                  </Link>
                 </Card>
               ))}
             </div>

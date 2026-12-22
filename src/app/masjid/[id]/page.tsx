@@ -62,8 +62,14 @@ export default function MasjidDetailPage() {
 
   const isPrimary = primaryMasjidId === masjid.id;
   const isFollowing = (follows ?? []).some((f) => f.targetType === "masjid" && f.targetId === masjid.id);
-  const isAdmin =
-    Boolean(session && (session.role === "masjid_admin" || session.role === "moderator" || masjid.adminUserIds.includes(session.userId)));
+  const isAdmin = Boolean(
+    session &&
+      (session.role === "masjid_admin" ||
+        session.role === "moderator" ||
+        session.role === "admin" ||
+        session.role === "super_admin" ||
+        masjid.adminUserIds.includes(session.userId)),
+  );
 
   const daysSinceUpdate = Math.floor((renderNowMs - new Date(masjid.updatedAt).getTime()) / 86400000);
   const isStale = daysSinceUpdate > APP_CONFIG.jamaatStaleWarningDays;
