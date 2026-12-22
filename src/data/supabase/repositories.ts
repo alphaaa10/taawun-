@@ -32,6 +32,20 @@ import { withRetry } from "./errors";
 
 type Row = Record<string, unknown>;
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function dataUrlToBlob(dataUrl: string): Blob {
+  const [header = "", base64 = ""] = dataUrl.split(",");
+  const mimeMatch = /data:([^;]+)/.exec(header);
+  const mime = mimeMatch?.[1] || "image/webp";
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime });
+}
+
 const defaultNotifPrefs = {
   prayerReminders: {
     fajr: { enabled: true, minutesBefore: 10 },
@@ -574,7 +588,7 @@ export function createSupabaseRepositories(): TaawunRepositories {
             let publicUrl = item.url;
             if (item.url.startsWith("data:")) {
               try {
-                const blob = await (await fetch(item.url)).blob();
+                const blob = dataUrlToBlob(item.url);
                 const storagePath = `${ownerId}/${bizId}/${Date.now()}-${i}.webp`;
                 const { error: upErr } = await sb()
                   .storage.from("business-photos")
@@ -801,6 +815,7 @@ export function createSupabaseRepositories(): TaawunRepositories {
         });
       },
       async getById(id, lat = APP_CONFIG.defaultLat, lng = APP_CONFIG.defaultLng) {
+        if (!UUID_RE.test(id)) return null;
         return withRetry(async () => {
           const { data, error } = await sb().from("masjids").select("*").eq("id", id).maybeSingle();
           if (error) throw error;
