@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { repos } from "@/data";
 import {
@@ -43,6 +44,7 @@ export default function AdminQueuePage() {
   const pushToast = useUiStore((s) => s.pushToast);
 
   const [tab, setTab] = useState<"businesses" | "claims" | "reports" | "roles">("businesses");
+  const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
 
   if (!allowed) {
     return (
@@ -84,15 +86,62 @@ export default function AdminQueuePage() {
           ) : (
             <div className="space-y-3">
               {pendingBiz!.map((b) => (
-                <Card key={b.id} className="space-y-2.5 p-4">
+                <Card key={b.id} className="space-y-3 p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <h2 className="font-semibold text-[var(--ink)]">{b.name}</h2>
                       <p className="text-[13px] text-[var(--ink-2)]">{b.locality} · {b.phone}</p>
                     </div>
                     <Badge variant="neutral">Pending</Badge>
                   </div>
+
+                  {b.photos && b.photos.length > 0 ? (
+                    <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                      {b.photos.map((p) => (
+                        <div key={p.id} className="aspect-[4/3] w-36 shrink-0 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--page)]">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={p.url} alt={p.alt || b.name} className="h-full w-full object-cover" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+
                   <p className="text-[13px] text-[var(--ink-2)]">{b.description}</p>
+
+                  <div className="rounded-xl bg-[var(--page)] p-3 text-[12px] space-y-1 text-[var(--ink-2)]">
+                    <div><strong className="text-[var(--ink)]">Address:</strong> {b.addressText}{b.landmark ? ` (${b.landmark})` : ""}</div>
+                    {b.whatsapp ? <div><strong className="text-[var(--ink)]">WhatsApp:</strong> {b.whatsapp}</div> : null}
+                    {b.email ? <div><strong className="text-[var(--ink)]">Email:</strong> {b.email}</div> : null}
+                    <div><strong className="text-[var(--ink)]">Tags:</strong> {b.tags.join(", ") || "None"} · <strong className="text-[var(--ink)]">Languages:</strong> {b.languages.join(", ")}</div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href={`/business/${b.id}`}
+                      className="inline-flex min-h-9 items-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)] hover:bg-[var(--page)]"
+                    >
+                      View full listing ↗
+                    </Link>
+                    {b.googleMapsUrl ? (
+                      <a
+                        href={b.googleMapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-9 items-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--indigo)] hover:bg-[var(--page)]"
+                      >
+                        Open Google Profile ↗
+                      </a>
+                    ) : null}
+                  </div>
+
+                  <input
+                    type="text"
+                    value={rejectReasons[b.id] ?? ""}
+                    onChange={(e) => setRejectReasons((prev) => ({ ...prev, [b.id]: e.target.value }))}
+                    placeholder="Optional note if rejecting (e.g. unclear photo)"
+                    className="min-h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px]"
+                  />
+
                   <div className="flex gap-2">
                     <Button
                       size="sm"
@@ -112,7 +161,13 @@ export default function AdminQueuePage() {
                       fullWidth
                       onClick={() =>
                         modBiz.mutate(
-                          { id: b.id, decision: "rejected", reason: "Please add clearer details and resubmit." },
+                          {
+                            id: b.id,
+                            decision: "rejected",
+                            reason:
+                              (rejectReasons[b.id] ?? "").trim() ||
+                              "Please add clearer details and resubmit.",
+                          },
                           { onSuccess: () => pushToast("Listing rejected with reason", "info") },
                         )
                       }

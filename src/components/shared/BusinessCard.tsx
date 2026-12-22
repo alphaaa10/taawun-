@@ -28,7 +28,7 @@ export function BusinessCard({
         <div className="flex items-start gap-3">
           <Avatar
             name={business.name}
-            src={business.logoUrl}
+            src={business.logoUrl || business.photos[0]?.url}
             tint={category?.tint ?? "powder"}
             size="md"
           />

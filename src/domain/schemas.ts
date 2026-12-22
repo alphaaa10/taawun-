@@ -65,6 +65,12 @@ export const businessDraftSchema = z
     showWhatsapp: z.boolean(),
     email: z.string().trim().email("Enter a valid email").or(z.literal("")).optional(),
     website: z.string().trim().url("Enter a valid URL (https://...)").or(z.literal("")).optional(),
+    googleMapsUrl: z
+      .string()
+      .trim()
+      .url("Enter a valid Google Maps / Business Profile URL (https://...)")
+      .or(z.literal(""))
+      .optional(),
     instagram: z.string().trim().max(60).optional(),
     addressText: z.string().trim().min(5, "Address is required").max(200),
     landmark: z.string().trim().max(120).optional(),

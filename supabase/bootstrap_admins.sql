@@ -8,7 +8,7 @@ update public.profiles
 set role = 'super_admin'
 where id = (
   select id from auth.users
-  where email = 'YOUR_SUPER_ADMIN_EMAIL@example.com'
+  where email = 'mdshafiqshaikh10@gmail.com'
 );
 
 -- Promote one Admin account (moderator/admin queue + masjid management)
@@ -16,16 +16,16 @@ update public.profiles
 set role = 'admin'
 where id = (
   select id from auth.users
-  where email = 'YOUR_ADMIN_EMAIL@example.com'
+  where email = 'alphaaass@gmail.com'
 );
 
 -- Optional: link the Admin account as admin of the demo masjid
-insert into public.masjid_admins (masjid_id, user_id, role_title)
-select m.id, u.id, 'Committee Admin'
-from public.masjids m
-join auth.users u on u.email = 'YOUR_ADMIN_EMAIL@example.com'
-where m.slug = 'demo-noor-masjid-vasai-west'
-on conflict do nothing;
+-- insert into public.masjid_admins (masjid_id, user_id, role_title)
+-- select m.id, u.id, 'Committee Admin'
+-- from public.masjids m
+-- join auth.users u on u.email = 'YOUR_ADMIN_EMAIL@example.com'
+-- where m.slug = 'demo-noor-masjid-vasai-west'
+-- on conflict do nothing;
 
 -- Verify roles
 select u.email, p.display_name, p.role

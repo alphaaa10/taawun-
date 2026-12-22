@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { IconMapPin, IconWifiOff } from "@tabler/icons-react";
+import { IconCurrentLocation, IconMapPin, IconSearch, IconWifiOff } from "@tabler/icons-react";
 import { DirectionsButton } from "@/components/ui/feedback";
 import { getSimulatedOffline } from "@/data/mock/store";
 
@@ -34,6 +34,8 @@ function LeafletMapInner({
     rl: typeof import("react-leaflet");
     L: typeof import("leaflet");
   } | null>(null);
+  const [mapInstance, setMapInstance] = useState<import("leaflet").Map | null>(null);
+  const [locating, setLocating] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -46,6 +48,23 @@ function LeafletMapInner({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (mapInstance) {
+      mapInstance.flyTo(center, Math.max(mapInstance.getZoom(), 15), { duration: 0.6 });
+    }
+  }, [center, mapInstance]);
+
+  useEffect(() => {
+    if (!mapInstance || !draggablePin) return;
+    const handler = (e: import("leaflet").LeafletMouseEvent) => {
+      onPinMove?.(e.latlng.lat, e.latlng.lng);
+    };
+    mapInstance.on("click", handler);
+    return () => {
+      mapInstance.off("click", handler);
+    };
+  }, [mapInstance, draggablePin, onPinMove]);
 
   if (!mods) {
     return (
@@ -63,22 +82,43 @@ function LeafletMapInner({
 
   const pinIcon = L.divIcon({
     className: "",
-    html: `<div style="width:22px;height:22px;border-radius:999px;background:#2B3A67;border:3px solid #fff;box-shadow:0 2px 6px rgba(30,42,74,0.28);"></div>`,
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
+    html: `<div style="width:24px;height:24px;border-radius:999px;background:#2B3A67;border:3px solid #fff;box-shadow:0 3px 10px rgba(30,42,74,0.32);"></div>`,
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
   });
 
+  const handleLocateMe = () => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const nextLat = pos.coords.latitude;
+        const nextLng = pos.coords.longitude;
+        mapInstance?.flyTo([nextLat, nextLng], 16, { duration: 0.6 });
+        if (draggablePin) {
+          onPinMove?.(nextLat, nextLng);
+        }
+        setLocating(false);
+      },
+      () => setLocating(false),
+      { enableHighAccuracy: true, timeout: 8000 },
+    );
+  };
+
   return (
-    <div className="overflow-hidden rounded-2xl border border-[var(--border)]" style={{ height }}>
+    <div className="relative overflow-hidden rounded-2xl border border-[var(--border)]" style={{ height }}>
       <MapContainer
         center={center}
         zoom={14}
         style={{ height: "100%", width: "100%" }}
         scrollWheelZoom={false}
+        ref={setMapInstance}
       >
+        {/* High-clarity CARTO Voyager Retina tiles — modern, calm aesthetic matching Taawun */}
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+          url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+          maxZoom={19}
         />
         {draggablePin ? (
           <Marker
@@ -118,6 +158,18 @@ function LeafletMapInner({
           ))
         )}
       </MapContainer>
+
+      {/* One-tap Locate Me GPS button */}
+      <button
+        type="button"
+        onClick={handleLocateMe}
+        disabled={locating}
+        aria-label="Center map on my location"
+        title="Use my current location"
+        className="absolute bottom-3 end-3 z-[400] inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--indigo)] shadow-sm hover:bg-[var(--page)] cursor-pointer"
+      >
+        <IconCurrentLocation size={18} stroke={1.9} />
+      </button>
     </div>
   );
 }
@@ -131,8 +183,12 @@ export function SafeMapView(props: {
   onPinMove?: (lat: number, lng: number) => void;
   height?: number;
   fallbackLabel?: string;
+  enableAddressSearch?: boolean;
 }) {
   const [offline, setOffline] = useState(false);
+  const [searchText, setSearchText] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [searchNote, setSearchNote] = useState<string | null>(null);
 
   useEffect(() => {
     const sync = () => {
@@ -149,6 +205,30 @@ export function SafeMapView(props: {
     };
   }, []);
 
+  const handleSearch = async () => {
+    const q = searchText.trim();
+    if (!q) return;
+    setSearching(true);
+    setSearchNote(null);
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(q)}`,
+      );
+      const data = (await res.json()) as Array<{ lat: string; lon: string; display_name: string }>;
+      const first = data[0];
+      if (first) {
+        props.onPinMove?.(Number(first.lat), Number(first.lon));
+        setSearchNote(`Pinned near: ${first.display_name.split(",").slice(0, 2).join(", ")}`);
+      } else {
+        setSearchNote("Place not found. Try adding the area or city name, or tap the map.");
+      }
+    } catch {
+      setSearchNote("Search unavailable right now. Drag or tap the map directly.");
+    } finally {
+      setSearching(false);
+    }
+  };
+
   if (offline) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--page)] p-5 text-center">
@@ -163,11 +243,46 @@ export function SafeMapView(props: {
   }
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
+      {props.enableAddressSearch && props.draggablePin ? (
+        <div className="space-y-1">
+          <div className="flex gap-2">
+            <div className="flex min-h-10 flex-1 items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3">
+              <IconSearch size={16} stroke={1.8} className="shrink-0 text-[var(--ink-2)]" />
+              <input
+                type="search"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleSearch();
+                  }
+                }}
+                placeholder="Search street, landmark, or area…"
+                className="w-full bg-transparent text-[14px] text-[var(--ink)] focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleSearch}
+              disabled={searching}
+              className="min-h-10 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] font-medium text-[var(--ink)] hover:bg-[var(--page)] cursor-pointer"
+            >
+              {searching ? "…" : "Find"}
+            </button>
+          </div>
+          {searchNote ? <p className="text-[12px] text-[var(--ink-2)]">{searchNote}</p> : null}
+        </div>
+      ) : null}
+
       <LeafletMapInner {...props} />
+
       <p className="flex items-center gap-1 px-1 text-[11px] text-[var(--ink-2)]">
         <IconMapPin size={12} stroke={1.6} />
-        Map data © OpenStreetMap contributors
+        {props.draggablePin
+          ? "Tap map, drag pin, or press GPS to set exact spot · © CARTO & OSM"
+          : "Map data © OpenStreetMap contributors © CARTO"}
       </p>
     </div>
   );

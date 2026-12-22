@@ -22,12 +22,14 @@ export default function EditBusinessPage() {
   const [description, setDescription] = useState<string | null>(null);
   const [phone, setPhone] = useState<string | null>(null);
   const [addressText, setAddressText] = useState<string | null>(null);
+  const [googleMapsUrl, setGoogleMapsUrl] = useState<string | null>(null);
   const [hours, setHours] = useState<WeeklyHours | null>(null);
 
   const curName = name ?? biz?.name ?? "";
   const curDesc = description ?? biz?.description ?? "";
   const curPhone = phone ?? biz?.phone ?? "";
   const curAddress = addressText ?? biz?.addressText ?? "";
+  const curGoogleMapsUrl = googleMapsUrl ?? biz?.googleMapsUrl ?? "";
   const curHours = hours ?? biz?.hours ?? null;
 
   if (isLoading) {
@@ -53,7 +55,14 @@ export default function EditBusinessPage() {
     await updateBiz.mutateAsync({
       id: biz.id,
       ownerId: session.userId,
-      input: { name: curName, description: curDesc, phone: curPhone, addressText: curAddress, ...(curHours ? { hours: curHours } : {}) },
+      input: {
+        name: curName,
+        description: curDesc,
+        phone: curPhone,
+        addressText: curAddress,
+        googleMapsUrl: curGoogleMapsUrl,
+        ...(curHours ? { hours: curHours } : {}),
+      },
       resubmit,
     });
     pushToast(resubmit ? "Resubmitted for review" : "Changes saved", "success");
@@ -92,6 +101,13 @@ export default function EditBusinessPage() {
           <input
             value={curAddress}
             onChange={(e) => setAddressText(e.target.value)}
+            className="min-h-11 w-full rounded-xl border border-[var(--border-strong)] px-3.5 text-[15px]"
+          />
+          <input
+            type="url"
+            value={curGoogleMapsUrl}
+            onChange={(e) => setGoogleMapsUrl(e.target.value)}
+            placeholder="Google Business Profile / Maps link (optional)"
             className="min-h-11 w-full rounded-xl border border-[var(--border-strong)] px-3.5 text-[15px]"
           />
         </Card>

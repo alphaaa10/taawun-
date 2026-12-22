@@ -9,8 +9,10 @@ import {
   IconBuildingMosque,
   IconChevronRight,
   IconHeartHandshake,
+  IconLogin,
   IconMapPin,
   IconRefresh,
+  IconShieldCheck,
   IconTools,
   IconToolsKitchen2,
 } from "@tabler/icons-react";
@@ -45,7 +47,12 @@ export default function HomePage() {
   const [locOpen, setLocOpen] = useState(false);
 
   const { data: session } = useSession();
+  const setAuthSheetOpen = useUiStore((s) => s.setAuthSheetOpen);
   useRealtimeAnnouncements();
+  const isStaff =
+    session?.role === "moderator" ||
+    session?.role === "admin" ||
+    session?.role === "super_admin";
   const { data: myMasjid } = useMasjid(primaryMasjidId, lat, lng);
   const { data: categories } = useCategories();
   const { data: follows } = useFollows(session?.userId);
@@ -104,6 +111,24 @@ export default function HomePage() {
             <IconMapPin size={13} stroke={1.9} className="text-[var(--indigo)]" />
             <span>{locality.name} ▾</span>
           </button>
+          {!session ? (
+            <button
+              type="button"
+              onClick={() => setAuthSheetOpen(true)}
+              className="ms-1.5 mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--indigo)] px-3 py-1 text-[12px] font-medium text-white cursor-pointer hover:bg-[var(--indigo-hover)]"
+            >
+              <IconLogin size={13} stroke={2} />
+              <span>Sign in</span>
+            </button>
+          ) : isStaff ? (
+            <Link
+              href="/admin"
+              className="ms-1.5 mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--green-tint)] px-3 py-1 text-[12px] font-medium text-[var(--green-dark)]"
+            >
+              <IconShieldCheck size={13} stroke={2} />
+              <span>Admin</span>
+            </Link>
+          ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <IconButton label="Refresh" onClick={() => qc.invalidateQueries()}>

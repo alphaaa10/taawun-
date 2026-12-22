@@ -89,6 +89,16 @@ function mapBusiness(row: Row, categoryIds: string[] = []): Business {
   const hoursRaw = row.hours && typeof row.hours === "object" && "days" in (row.hours as Row)
     ? (row.hours as WeeklyHours)
     : createPresetHours("mon_sat_9_8");
+  const photosRaw = Array.isArray(row.business_photos)
+    ? (row.business_photos as Row[])
+        .map((p) => ({
+          id: String(p.id),
+          url: String(p.url),
+          alt: String(p.alt ?? ""),
+          sort: Number(p.sort ?? 0),
+        }))
+        .sort((a, b) => a.sort - b.sort)
+    : [];
   return {
     id: String(row.id),
     ownerId: String(row.owner_id),
@@ -102,6 +112,7 @@ function mapBusiness(row: Row, categoryIds: string[] = []): Business {
     showWhatsapp: Boolean(row.show_whatsapp ?? true),
     email: row.email ? String(row.email) : undefined,
     website: row.website ? String(row.website) : undefined,
+    googleMapsUrl: row.google_maps_url ? String(row.google_maps_url) : undefined,
     instagram: row.instagram ? String(row.instagram) : undefined,
     addressText: String(row.address_text ?? ""),
     landmark: row.landmark ? String(row.landmark) : undefined,
@@ -115,7 +126,7 @@ function mapBusiness(row: Row, categoryIds: string[] = []): Business {
     tags: Array.isArray(row.tags) ? (row.tags as Business["tags"]) : [],
     halalVerified: Boolean(row.halal_verified ?? false),
     logoUrl: row.logo_url ? String(row.logo_url) : undefined,
-    photos: [],
+    photos: photosRaw,
     status: (String(row.status ?? "pending") as Business["status"]),
     rejectionReason: row.rejection_reason ? String(row.rejection_reason) : undefined,
     verifiedAt: row.verified_at ? String(row.verified_at) : undefined,
@@ -461,7 +472,7 @@ export function createSupabaseRepositories(): TaawunRepositories {
         return withRetry(async () => {
           const { data, error } = await sb()
             .from("businesses")
-            .select("*, business_categories(category_id)")
+            .select("*, business_categories(category_id), business_photos(id, url, alt, sort)")
             .eq("id", id)
             .is("deleted_at", null)
             .maybeSingle();
@@ -486,7 +497,7 @@ export function createSupabaseRepositories(): TaawunRepositories {
         return withRetry(async () => {
           const { data, error } = await sb()
             .from("businesses")
-            .select("*")
+            .select("*, business_photos(id, url, alt, sort)")
             .eq("owner_id", ownerId)
             .is("deleted_at", null)
             .order("created_at", { ascending: false });
@@ -498,7 +509,7 @@ export function createSupabaseRepositories(): TaawunRepositories {
         return withRetry(async () => {
           const { data, error } = await sb()
             .from("businesses")
-            .select("*")
+            .select("*, business_photos(id, url, alt, sort)")
             .eq("status", "pending")
             .is("deleted_at", null)
             .order("created_at", { ascending: false });
@@ -522,6 +533,7 @@ export function createSupabaseRepositories(): TaawunRepositories {
               show_whatsapp: input.showWhatsapp,
               email: input.email || null,
               website: input.website || null,
+              google_maps_url: input.googleMapsUrl || null,
               instagram: input.instagram || null,
               address_text: input.addressText,
               landmark: input.landmark || null,
@@ -545,7 +557,47 @@ export function createSupabaseRepositories(): TaawunRepositories {
               .from("business_categories")
               .insert(input.categoryIds.map((cid) => ({ business_id: bizId, category_id: cid })));
           }
-          return mapBusiness(data as Row, input.categoryIds);
+          const uploadedPhotos: Business["photos"] = [];
+          for (let i = 0; i < (input.photos?.length ?? 0); i++) {
+            const item = input.photos[i]!;
+            let publicUrl = item.url;
+            if (item.url.startsWith("data:")) {
+              try {
+                const blob = await (await fetch(item.url)).blob();
+                const storagePath = `${ownerId}/${bizId}/${Date.now()}-${i}.webp`;
+                const { error: upErr } = await sb()
+                  .storage.from("business-photos")
+                  .upload(storagePath, blob, {
+                    contentType: blob.type || "image/webp",
+                    upsert: false,
+                  });
+                if (!upErr) {
+                  const { data: pub } = sb().storage.from("business-photos").getPublicUrl(storagePath);
+                  publicUrl = pub.publicUrl;
+                }
+              } catch {
+                // Keep compressed data URL if bucket upload fails so owner never loses the photo
+              }
+            }
+            const { data: photoRow } = await sb()
+              .from("business_photos")
+              .insert({
+                business_id: bizId,
+                url: publicUrl,
+                alt: item.alt || input.name,
+                sort: i,
+              })
+              .select("*")
+              .maybeSingle();
+            uploadedPhotos.push({
+              id: photoRow ? String((photoRow as Row).id) : item.id,
+              url: publicUrl,
+              alt: item.alt || input.name,
+              sort: i,
+            });
+          }
+          const mapped = mapBusiness(data as Row, input.categoryIds);
+          return { ...mapped, photos: uploadedPhotos };
         });
       },
       async updateBusiness(id, _ownerId, input, resubmit = false) {
@@ -554,6 +606,7 @@ export function createSupabaseRepositories(): TaawunRepositories {
           if (input.name !== undefined) patch.name = input.name;
           if (input.description !== undefined) patch.description = input.description;
           if (input.phone !== undefined) patch.phone = input.phone;
+          if (input.googleMapsUrl !== undefined) patch.google_maps_url = input.googleMapsUrl || null;
           if (input.addressText !== undefined) patch.address_text = input.addressText;
           if (input.hours !== undefined) {
             patch.hours = input.hours;

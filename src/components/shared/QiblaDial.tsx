@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { IconCompass } from "@tabler/icons-react";
+import React, { useEffect, useRef, useState } from "react";
+import { IconCompass, IconExternalLink } from "@tabler/icons-react";
 import { computeQiblaBearing, getCardinalDirection } from "@/lib/qibla";
 import { Button } from "@/components/ui/primitives";
 
@@ -16,8 +16,10 @@ export function QiblaDial({ lat, lng, areaName }: { lat: number; lng: number; ar
 
   const [heading, setHeading] = useState<number | null>(null);
   const [sensorStatus, setSensorStatus] = useState<"idle" | "listening" | "unavailable" | "denied">("idle");
+  const gotReadingRef = useRef(false);
 
   const startCompass = async () => {
+    gotReadingRef.current = false;
     if (typeof window === "undefined" || !("DeviceOrientationEvent" in window)) {
       setSensorStatus("unavailable");
       return;
@@ -45,14 +47,25 @@ export function QiblaDial({ lat, lng, areaName }: { lat: number; lng: number; ar
     const handler = (event: Event) => {
       const e = event as DeviceOrientationEventiOS;
       if (typeof e.webkitCompassHeading === "number") {
+        gotReadingRef.current = true;
         setHeading(e.webkitCompassHeading);
       } else if (typeof e.alpha === "number") {
+        gotReadingRef.current = true;
         setHeading((360 - e.alpha) % 360);
       }
     };
     window.addEventListener("deviceorientationabsolute", handler, true);
     window.addEventListener("deviceorientation", handler, true);
+
+    // On laptops/desktops or browsers without a magnetometer, fail gracefully after 2 s
+    const timeout = window.setTimeout(() => {
+      if (!gotReadingRef.current) {
+        setSensorStatus("unavailable");
+      }
+    }, 2000);
+
     return () => {
+      window.clearTimeout(timeout);
       window.removeEventListener("deviceorientationabsolute", handler, true);
       window.removeEventListener("deviceorientation", handler, true);
     };
@@ -114,13 +127,25 @@ export function QiblaDial({ lat, lng, areaName }: { lat: number; lng: number; ar
             Enable live compass
           </Button>
         ) : null}
+        {sensorStatus === "listening" && heading === null ? (
+          <p className="text-[13px] text-[var(--ink-2)]">Checking compass sensor…</p>
+        ) : null}
         {sensorStatus === "denied" || sensorStatus === "unavailable" ? (
           <p className="rounded-xl border border-[var(--border)] bg-[var(--cream)] px-3.5 py-2.5 text-[13px] text-[var(--cream-ink)]">
-            Compass sensor is unavailable on this device. Use the bearing above: face {bearing}° from north.
+            No live compass sensor detected on this device/browser (common on laptops). Follow the static arrow above: <strong>face {bearing}° ({cardinal}) from north</strong>.
           </p>
         ) : null}
+        <a
+          href="https://qiblafinder.withgoogle.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[14px] font-medium text-[var(--ink)] hover:bg-[var(--page)]"
+        >
+          <IconExternalLink size={16} stroke={1.8} />
+          Open Google Qibla Finder (AR)
+        </a>
         <p className="text-[12px] text-[var(--ink-2)]">
-          Calibration hint: if the needle feels off, slowly move your phone in a figure 8 away from metal objects.
+          Calibration hint: on a phone, move it slowly in a figure 8 away from metal objects.
         </p>
       </div>
     </div>

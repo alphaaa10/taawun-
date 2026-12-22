@@ -107,6 +107,7 @@ export interface Business {
   showWhatsapp: boolean;
   email?: string;
   website?: string;
+  googleMapsUrl?: string;
   instagram?: string;
   addressText: string;
   landmark?: string;

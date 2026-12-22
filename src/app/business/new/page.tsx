@@ -39,6 +39,7 @@ export default function AddBusinessPage() {
   const [showWhatsapp, setShowWhatsapp] = useState(true);
   const [email, setEmail] = useState("");
   const [website, setWebsite] = useState("");
+  const [googleMapsUrl, setGoogleMapsUrl] = useState("");
   const [instagram, setInstagram] = useState("");
   const [addressText, setAddressText] = useState("");
   const [landmark, setLandmark] = useState("");
@@ -113,6 +114,7 @@ export default function AddBusinessPage() {
       showWhatsapp,
       email,
       website,
+      googleMapsUrl,
       instagram,
       addressText,
       landmark,
@@ -267,6 +269,19 @@ export default function AddBusinessPage() {
               placeholder="Website (optional)"
               className="min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-[15px]"
             />
+            <div>
+              <label htmlFor="biz-gmaps" className="mb-1 block text-[13px] font-medium text-[var(--ink)]">
+                Google Business Profile / Maps link <span className="font-normal text-[var(--ink-2)]">(optional — helps verify faster)</span>
+              </label>
+              <input
+                id="biz-gmaps"
+                type="url"
+                value={googleMapsUrl}
+                onChange={(e) => setGoogleMapsUrl(e.target.value)}
+                placeholder="https://maps.app.goo.gl/..."
+                className="min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-[15px]"
+              />
+            </div>
             <input
               type="text"
               value={instagram}
@@ -284,7 +299,8 @@ export default function AddBusinessPage() {
               center={[pinLat, pinLng]}
               markers={[]}
               draggablePin
-              height={220}
+              enableAddressSearch
+              height={250}
               onPinMove={(la, ln) => {
                 setPinLat(la);
                 setPinLng(ln);

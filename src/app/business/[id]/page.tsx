@@ -182,6 +182,26 @@ export default function BusinessDetailPage() {
       />
 
       <div className="space-y-4 p-4">
+        {/* Attached photos gallery */}
+        {biz.photos && biz.photos.length > 0 ? (
+          <div className="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar">
+            {biz.photos.map((photo) => (
+              <div
+                key={photo.id}
+                className="relative aspect-[4/3] w-[260px] shrink-0 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--page)]"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photo.url}
+                  alt={photo.alt || biz.name}
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            ))}
+          </div>
+        ) : null}
+
         {/* Hero */}
         <Card className="p-5">
           <div className="flex items-start gap-4">
@@ -274,6 +294,16 @@ export default function BusinessDetailPage() {
             fallbackLabel={biz.addressText}
             markers={[{ id: biz.id, lat: biz.lat, lng: biz.lng, title: biz.name }]}
           />
+          {biz.googleMapsUrl ? (
+            <a
+              href={biz.googleMapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[14px] font-medium text-[var(--indigo)] hover:bg-[var(--page)]"
+            >
+              View Google Business Profile ↗
+            </a>
+          ) : null}
         </Card>
 
         {/* Reviews */}
