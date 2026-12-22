@@ -269,7 +269,7 @@ export function SplashIntro({
                 cx={isStatic ? p.x : p.x + p.ox}
                 cy={isStatic ? p.y : p.y + p.oy}
                 r={isStatic ? 3.2 : 2.0}
-                fill="#35603F"
+                fill="#C9A24B"
                 stroke="#FFFFFF"
                 strokeWidth={1.2}
                 style={{ opacity: isStatic ? 1 : 0.25 }}
