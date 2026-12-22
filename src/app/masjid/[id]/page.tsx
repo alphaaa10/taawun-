@@ -12,7 +12,7 @@ import { formatRelativeDays } from "@/lib/format";
 import { TopBar } from "@/components/ui/navigation";
 import { Button, Card, IconButton, Skeleton } from "@/components/ui/primitives";
 import { Badge, CallButton, DirectionsButton, ErrorState, VerifiedBadge } from "@/components/ui/feedback";
-import { SafeMapView } from "@/components/shared/LeafletMap";
+import { LocationCard } from "@/components/shared/LocationCard";
 
 const PRAYER_NAMES: Record<string, string> = {
   fajr: "Fajr",
@@ -186,14 +186,14 @@ export default function MasjidDetailPage() {
           </div>
         </Card>
 
-        {/* Map */}
+        {/* Location */}
         <Card className="space-y-3 p-4">
           <h3 className="text-[16px] font-semibold text-[var(--ink)]">Location</h3>
-          <SafeMapView
-            center={[masjid.lat, masjid.lng]}
-            height={190}
-            fallbackLabel={masjid.addressText}
-            markers={[{ id: masjid.id, lat: masjid.lat, lng: masjid.lng, title: masjid.name }]}
+          <LocationCard
+            lat={masjid.lat}
+            lng={masjid.lng}
+            addressText={masjid.addressText}
+            placeName={masjid.name}
           />
         </Card>
 

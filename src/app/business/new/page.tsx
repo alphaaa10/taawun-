@@ -12,9 +12,9 @@ import { useActiveLocation, useUiStore } from "@/store/ui-store";
 import { TopBar } from "@/components/ui/navigation";
 import { Avatar, Button, Card, Chip, Stepper, Switch } from "@/components/ui/primitives";
 import { Badge } from "@/components/ui/feedback";
+import { IconCheck, IconCurrentLocation } from "@tabler/icons-react";
 import { HoursEditor } from "@/components/shared/HoursEditor";
 import { ImageUploader, type UploadedImageItem } from "@/components/shared/ImageUploader";
-import { SafeMapView } from "@/components/shared/LeafletMap";
 
 const DRAFT_KEY = "taawun_biz_draft_v1";
 const ALL_TAGS: BusinessTag[] = ["Muslim-owned", "Halal", "Home visit", "Free estimate"];
@@ -46,6 +46,8 @@ export default function AddBusinessPage() {
   const [selectedLoc, setSelectedLoc] = useState(locality.name);
   const [pinLat, setPinLat] = useState(lat);
   const [pinLng, setPinLng] = useState(lng);
+  const [gpsSaved, setGpsSaved] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [hours, setHours] = useState<WeeklyHours>(createPresetHours("mon_sat_9_8"));
   const [photos, setPhotos] = useState<UploadedImageItem[]>([]);
   const [languages, setLanguages] = useState<string[]>(["English", "Hindi"]);
@@ -295,24 +297,16 @@ export default function AddBusinessPage() {
         {step === 3 ? (
           <Card className="space-y-4 p-4">
             <h2 className="text-[18px] font-semibold text-[var(--ink)]">Location</h2>
-            <SafeMapView
-              center={[pinLat, pinLng]}
-              markers={[]}
-              draggablePin
-              enableAddressSearch
-              height={250}
-              onPinMove={(la, ln) => {
-                setPinLat(la);
-                setPinLng(ln);
-              }}
-            />
+            <p className="text-[13px] text-[var(--ink-2)]">
+              Enter your area, address, and landmark — just like JustDial. No need to drag a map pin.
+            </p>
             <select
               aria-label="Locality"
               value={selectedLoc}
               onChange={(e) => {
                 const chosen = APP_CONFIG.localities.find((l) => l.name === e.target.value);
                 setSelectedLoc(e.target.value);
-                if (chosen) {
+                if (chosen && !gpsSaved) {
                   setPinLat(chosen.lat);
                   setPinLng(chosen.lng);
                 }
@@ -337,6 +331,45 @@ export default function AddBusinessPage() {
               placeholder="Nearby landmark (optional)"
               className="min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-[15px]"
             />
+            <Button
+              type="button"
+              variant={gpsSaved ? "subtle" : "secondary"}
+              fullWidth
+              disabled={locating}
+              onClick={() => {
+                if (typeof navigator === "undefined" || !navigator.geolocation) {
+                  pushToast("GPS not available — your chosen locality will be used.", "info");
+                  return;
+                }
+                setLocating(true);
+                navigator.geolocation.getCurrentPosition(
+                  (pos) => {
+                    setPinLat(pos.coords.latitude);
+                    setPinLng(pos.coords.longitude);
+                    setGpsSaved(true);
+                    setLocating(false);
+                    pushToast("Exact GPS location saved for nearby search", "success");
+                  },
+                  () => {
+                    setLocating(false);
+                    pushToast("Could not get GPS — your chosen locality will be used.", "info");
+                  },
+                  { enableHighAccuracy: true, timeout: 8000 },
+                );
+              }}
+            >
+              {gpsSaved ? (
+                <>
+                  <IconCheck size={18} stroke={2} />
+                  GPS location saved
+                </>
+              ) : (
+                <>
+                  <IconCurrentLocation size={18} stroke={1.8} />
+                  {locating ? "Getting location…" : "Use my current GPS location (optional)"}
+                </>
+              )}
+            </Button>
           </Card>
         ) : null}
 

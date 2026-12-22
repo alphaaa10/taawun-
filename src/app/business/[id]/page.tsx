@@ -7,7 +7,6 @@ import {
   IconDotsVertical,
   IconHeart,
   IconHeartFilled,
-  IconMapPin,
   IconShare,
   IconStar,
   IconStarFilled,
@@ -41,7 +40,7 @@ import {
 } from "@/components/ui/feedback";
 import { BottomSheet } from "@/components/ui/overlays";
 import { ReportDialog } from "@/components/shared/ReportDialog";
-import { SafeMapView } from "@/components/shared/LeafletMap";
+import { LocationCard } from "@/components/shared/LocationCard";
 import { BusinessCard } from "@/components/shared/BusinessCard";
 
 const DAYS: WeekdayKey[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -281,29 +280,14 @@ export default function BusinessDetailPage() {
         {/* Location */}
         <Card className="space-y-3 p-4">
           <h3 className="text-[16px] font-semibold text-[var(--ink)]">Location</h3>
-          <div className="flex items-start gap-2 text-[14px] text-[var(--ink-2)]">
-            <IconMapPin size={18} stroke={1.8} className="mt-0.5 shrink-0 text-[var(--indigo)]" />
-            <div>
-              <p className="text-[var(--ink)]">{biz.addressText}</p>
-              {biz.landmark ? <p className="text-[13px]">{biz.landmark}</p> : null}
-            </div>
-          </div>
-          <SafeMapView
-            center={[biz.lat, biz.lng]}
-            height={200}
-            fallbackLabel={biz.addressText}
-            markers={[{ id: biz.id, lat: biz.lat, lng: biz.lng, title: biz.name }]}
+          <LocationCard
+            lat={biz.lat}
+            lng={biz.lng}
+            addressText={biz.addressText}
+            landmark={biz.landmark}
+            placeName={biz.name}
+            googleMapsUrl={biz.googleMapsUrl}
           />
-          {biz.googleMapsUrl ? (
-            <a
-              href={biz.googleMapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[14px] font-medium text-[var(--indigo)] hover:bg-[var(--page)]"
-            >
-              View Google Business Profile ↗
-            </a>
-          ) : null}
         </Card>
 
         {/* Reviews */}
