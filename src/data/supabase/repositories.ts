@@ -184,6 +184,16 @@ function mapJamaat(row: Row): JamaatTimeEntry {
 
 function mapCampaign(row: Row, masjidName = "Verified Masjid"): Campaign {
   const updatesRaw = Array.isArray(row.campaign_updates) ? (row.campaign_updates as Row[]) : [];
+  const rawCat = String(row.charity_category ?? "");
+  const titleLower = String(row.title ?? "").toLowerCase();
+  const inferredCategory: Campaign["charityCategory"] =
+    rawCat === "money" || rawCat === "clothes" || rawCat === "food_supply"
+      ? rawCat
+      : titleLower.includes("cloth") || titleLower.includes("blanket")
+        ? "clothes"
+        : titleLower.includes("food") || titleLower.includes("ration")
+          ? "food_supply"
+          : "money";
   return {
     id: String(row.id),
     masjidId: String(row.masjid_id),
@@ -191,6 +201,7 @@ function mapCampaign(row: Row, masjidName = "Verified Masjid"): Campaign {
     masjidVerified: true,
     organizerId: String(row.organizer_id ?? ""),
     type: String(row.type ?? "general") as Campaign["type"],
+    charityCategory: inferredCategory,
     title: String(row.title),
     description: String(row.description ?? ""),
     locality: String(row.locality ?? ""),
@@ -1049,6 +1060,7 @@ export function createSupabaseRepositories(): TaawunRepositories {
               masjid_id: input.masjidId,
               organizer_id: input.organizerId,
               type: input.type,
+              charity_category: input.charityCategory,
               title: input.title,
               description: input.description,
               locality: input.locality,

@@ -15,6 +15,27 @@ export function bayesianRatingScore(avgRating: number, reviewCount: number): num
   return Math.max(0, Math.min(1, bayesian / 5));
 }
 
+function trigramSet(str: string): Set<string> {
+  const padded = `  ${str.toLowerCase().trim()} `;
+  const set = new Set<string>();
+  for (let i = 0; i <= padded.length - 3; i++) {
+    set.add(padded.slice(i, i + 3));
+  }
+  return set;
+}
+
+function trigramSimilarity(a: string, b: string): number {
+  if (!a || !b) return 0;
+  const setA = trigramSet(a);
+  const setB = trigramSet(b);
+  let overlap = 0;
+  for (const g of setA) {
+    if (setB.has(g)) overlap++;
+  }
+  const denom = Math.max(1, setA.size + setB.size - overlap);
+  return overlap / denom;
+}
+
 export function computeTextMatchScore(
   business: Business,
   query: string,
@@ -50,6 +71,15 @@ export function computeTextMatchScore(
       hits += 0.9;
     } else if (descLower.includes(token) || localityLower.includes(token) || tagText.includes(token)) {
       hits += 0.6;
+    } else {
+      // Fuzzy typo tolerance via trigram similarity (mirrors Postgres pg_trgm)
+      const bestCatSim = catTerms.reduce((max, term) => Math.max(max, trigramSimilarity(token, term)), 0);
+      const nameWords = nameLower.split(/\s+/);
+      const bestNameSim = nameWords.reduce((max, w) => Math.max(max, trigramSimilarity(token, w)), 0);
+      const bestSim = Math.max(bestCatSim, bestNameSim);
+      if (bestSim >= 0.3) {
+        hits += 0.75 * bestSim;
+      }
     }
   }
 

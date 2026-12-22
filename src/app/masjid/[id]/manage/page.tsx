@@ -104,6 +104,7 @@ export default function MasjidManagePage() {
       masjidVerified: masjid.verified,
       organizerId: session?.userId ?? "admin",
       type: "general",
+      charityCategory: "money",
       title: campTitle.trim(),
       description: `Organized by ${masjid.name} for verified local needs.`,
       locality: masjid.locality,

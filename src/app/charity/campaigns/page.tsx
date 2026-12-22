@@ -1,21 +1,37 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCampaigns } from "@/hooks/use-queries";
+import type { CharityCategory } from "@/domain/types";
 import { daysUntil, formatInr } from "@/lib/format";
 import { TopBar } from "@/components/ui/navigation";
 import { Card, Chip, Skeleton } from "@/components/ui/primitives";
-import { Badge, ErrorState, VerifiedBadge } from "@/components/ui/feedback";
+import { Badge, EmptyState, ErrorState, VerifiedBadge } from "@/components/ui/feedback";
 
-export default function CampaignsListPage() {
+type FilterId = "all" | CharityCategory | "completed";
+
+const CAT_LABELS: Record<CharityCategory, string> = {
+  money: "Money",
+  clothes: "Clothes",
+  food_supply: "Food Supply",
+};
+
+function CampaignsListInner() {
+  const searchParams = useSearchParams();
+  const initialCat = searchParams.get("cat") as FilterId | null;
   const { data: campaigns, isLoading, isError, refetch } = useCampaigns();
-  const [filter, setFilter] = useState<"all" | "general" | "family_need" | "seasonal" | "completed">("all");
+  const [filter, setFilter] = useState<FilterId>(
+    initialCat === "money" || initialCat === "clothes" || initialCat === "food_supply"
+      ? initialCat
+      : "all",
+  );
 
   const items = (campaigns ?? []).filter((c) => {
     if (filter === "all") return true;
     if (filter === "completed") return c.status === "completed";
-    return c.type === filter && c.status === "live";
+    return c.charityCategory === filter && c.status === "live";
   });
 
   return (
@@ -25,12 +41,16 @@ export default function CampaignsListPage() {
         <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
           {[
             { id: "all", label: "All" },
-            { id: "seasonal", label: "Seasonal" },
-            { id: "family_need", label: "Family need" },
-            { id: "general", label: "General" },
+            { id: "money", label: "Money" },
+            { id: "clothes", label: "Clothes" },
+            { id: "food_supply", label: "Food Supply" },
             { id: "completed", label: "Completed" },
           ].map((f) => (
-            <Chip key={f.id} selected={filter === f.id} onClick={() => setFilter(f.id as typeof filter)}>
+            <Chip
+              key={f.id}
+              selected={filter === f.id}
+              onClick={() => setFilter(f.id as FilterId)}
+            >
               {f.label}
             </Chip>
           ))}
@@ -43,6 +63,8 @@ export default function CampaignsListPage() {
           </div>
         ) : isError ? (
           <ErrorState onRetry={() => refetch()} />
+        ) : items.length === 0 ? (
+          <EmptyState title="No active campaigns in this category right now." />
         ) : (
           <div className="space-y-3">
             {items.map((c) => {
@@ -51,6 +73,7 @@ export default function CampaignsListPage() {
                 <Link key={c.id} href={`/charity/campaigns/${c.id}`} className="block">
                   <Card className="space-y-2 p-4">
                     <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="neutral">{CAT_LABELS[c.charityCategory]}</Badge>
                       <VerifiedBadge kind="campaign" label="Verified masjid" />
                       {c.status === "completed" ? <Badge variant="open">Completed</Badge> : null}
                       {c.urgency === "urgent" && c.status === "live" ? (
@@ -58,12 +81,13 @@ export default function CampaignsListPage() {
                       ) : null}
                     </div>
                     <h2 className="text-[16px] font-semibold text-[var(--ink)]">{c.title}</h2>
-                    <p className="text-[13px] text-[var(--ink-2)]">
+                    <p className="text-[13px] text-[var(--ink-2)] line-clamp-2">{c.description}</p>
+                    <p className="text-[12px] text-[var(--ink-2)]">
                       {c.masjidName} · {c.locality}
                     </p>
                     <div className="flex items-center justify-between pt-1 text-[13px]">
                       <span className="font-semibold text-[var(--ink)]">
-                        {formatInr(c.confirmedAmount)} confirmed
+                        {c.goalAmount ? `${formatInr(c.confirmedAmount)} confirmed` : "Direct organizer support"}
                       </span>
                       <span className="text-[var(--ink-2)]">
                         {c.goalAmount ? `of ${formatInr(c.goalAmount)}` : ""}
@@ -78,5 +102,13 @@ export default function CampaignsListPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function CampaignsListPage() {
+  return (
+    <Suspense fallback={<div className="p-4"><Skeleton className="h-40 rounded-2xl" /></div>}>
+      <CampaignsListInner />
+    </Suspense>
   );
 }

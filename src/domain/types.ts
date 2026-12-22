@@ -243,6 +243,7 @@ export interface Announcement {
 }
 
 export type CampaignType = "general" | "family_need" | "seasonal";
+export type CharityCategory = "money" | "clothes" | "food_supply";
 export type CampaignStatus = "draft" | "live" | "completed" | "closed";
 
 export interface CampaignUpdate {
@@ -261,6 +262,7 @@ export interface Campaign {
   masjidVerified: boolean;
   organizerId: string;
   type: CampaignType;
+  charityCategory: CharityCategory;
   title: string;
   description: string;
   locality: string;

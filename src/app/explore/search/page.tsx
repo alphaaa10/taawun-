@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { IconAdjustmentsHorizontal, IconHistory, IconX } from "@tabler/icons-react";
@@ -29,7 +29,14 @@ function ExploreSearchInner() {
   const clearRecentSearches = useUiStore((s) => s.clearRecentSearches);
 
   const [query, setQuery] = useState(initialQ);
+  const [debouncedQuery, setDebouncedQuery] = useState(initialQ);
   const [view, setView] = useState<"list" | "map">("list");
+
+  // 250ms debounce so typing doesn't fire unnecessary RPC calls on every keystroke
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedQuery(query), 250);
+    return () => window.clearTimeout(t);
+  }, [query]);
   const [filterOpen, setFilterOpen] = useState(false);
 
   const [radiusKm, setRadiusKm] = useState<number>(10);
@@ -58,7 +65,7 @@ function ExploreSearchInner() {
     (selectedCatId ? 1 : 0);
 
   const { data, isLoading, isError, refetch } = useBusinessSearch({
-    query,
+    query: debouncedQuery,
     categoryIds: selectedCatId ? [selectedCatId] : undefined,
     lat,
     lng,
@@ -68,7 +75,7 @@ function ExploreSearchInner() {
     minRating: minRating > 0 ? minRating : undefined,
     languages: selectedLangs.length > 0 ? selectedLangs : undefined,
     tags: selectedTags.length > 0 ? selectedTags : undefined,
-    sort: query.trim() ? sort : sort === "relevance" ? "nearest" : sort,
+    sort: debouncedQuery.trim() ? sort : sort === "relevance" ? "nearest" : sort,
     limit: 40,
   });
 
