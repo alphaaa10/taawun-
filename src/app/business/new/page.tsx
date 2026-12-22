@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/feedback";
 import { IconCheck, IconCurrentLocation } from "@tabler/icons-react";
 import { HoursEditor } from "@/components/shared/HoursEditor";
 import { ImageUploader, type UploadedImageItem } from "@/components/shared/ImageUploader";
+import { AvatarUploader } from "@/components/shared/AvatarUploader";
 
 const DRAFT_KEY = "taawun_biz_draft_v1";
 const ALL_TAGS: BusinessTag[] = ["Muslim-owned", "Halal", "Home visit", "Free estimate"];
@@ -49,6 +50,7 @@ export default function AddBusinessPage() {
   const [gpsSaved, setGpsSaved] = useState(false);
   const [locating, setLocating] = useState(false);
   const [hours, setHours] = useState<WeeklyHours>(createPresetHours("mon_sat_9_8"));
+  const [logoUrl, setLogoUrl] = useState("");
   const [photos, setPhotos] = useState<UploadedImageItem[]>([]);
   const [languages, setLanguages] = useState<string[]>(["English", "Hindi"]);
   const [tags, setTags] = useState<BusinessTag[]>([]);
@@ -127,6 +129,7 @@ export default function AddBusinessPage() {
       hours,
       languages,
       tags,
+      logoUrl: logoUrl || undefined,
       photos,
     });
     if (!parsed.success) {
@@ -382,7 +385,16 @@ export default function AddBusinessPage() {
 
         {step === 5 ? (
           <Card className="space-y-5 p-4">
-            <h2 className="text-[18px] font-semibold text-[var(--ink)]">Photos & tags</h2>
+            <h2 className="text-[18px] font-semibold text-[var(--ink)]">Logo, photos & tags</h2>
+            <AvatarUploader
+              name={name || "B"}
+              value={logoUrl}
+              onChange={setLogoUrl}
+              label="Business logo (optional)"
+              hint="Square logo shown on cards and your listing header"
+              shape="rounded"
+              tint="powder"
+            />
             <ImageUploader images={photos} onChange={setPhotos} maxCount={3} />
             <div>
               <p className="mb-2 text-[14px] font-medium text-[var(--ink)]">Languages spoken</p>
@@ -439,7 +451,7 @@ export default function AddBusinessPage() {
               <p className="text-[13px] text-[var(--ink-2)]">Preview of how neighbours will see your listing:</p>
               <div className="rounded-xl border border-[var(--border)] bg-[var(--page)] p-3.5">
                 <div className="flex items-start gap-3">
-                  <Avatar name={name || "New Business"} tint="powder" />
+                  <Avatar name={name || "New Business"} src={logoUrl || undefined} tint="powder" />
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold text-[var(--ink)]">{name || "Untitled Business"}</div>
                     <div className="text-[13px] text-[var(--ink-2)]">{selectedLoc} · {phone || "No phone"}</div>

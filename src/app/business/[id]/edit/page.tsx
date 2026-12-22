@@ -8,6 +8,7 @@ import { TopBar } from "@/components/ui/navigation";
 import { Button, Card, Skeleton } from "@/components/ui/primitives";
 import { ErrorState } from "@/components/ui/feedback";
 import { HoursEditor } from "@/components/shared/HoursEditor";
+import { AvatarUploader } from "@/components/shared/AvatarUploader";
 import type { WeeklyHours } from "@/domain/types";
 
 export default function EditBusinessPage() {
@@ -23,6 +24,7 @@ export default function EditBusinessPage() {
   const [phone, setPhone] = useState<string | null>(null);
   const [addressText, setAddressText] = useState<string | null>(null);
   const [googleMapsUrl, setGoogleMapsUrl] = useState<string | null>(null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [hours, setHours] = useState<WeeklyHours | null>(null);
 
   const curName = name ?? biz?.name ?? "";
@@ -30,6 +32,7 @@ export default function EditBusinessPage() {
   const curPhone = phone ?? biz?.phone ?? "";
   const curAddress = addressText ?? biz?.addressText ?? "";
   const curGoogleMapsUrl = googleMapsUrl ?? biz?.googleMapsUrl ?? "";
+  const curLogoUrl = logoUrl ?? biz?.logoUrl ?? "";
   const curHours = hours ?? biz?.hours ?? null;
 
   if (isLoading) {
@@ -61,6 +64,7 @@ export default function EditBusinessPage() {
         phone: curPhone,
         addressText: curAddress,
         googleMapsUrl: curGoogleMapsUrl,
+        ...(logoUrl !== null ? { logoUrl } : {}),
         ...(curHours ? { hours: curHours } : {}),
       },
       resubmit,
@@ -79,6 +83,15 @@ export default function EditBusinessPage() {
           </div>
         ) : null}
         <Card className="space-y-4 p-4">
+          <AvatarUploader
+            name={curName || "B"}
+            value={curLogoUrl}
+            onChange={setLogoUrl}
+            label="Business logo"
+            hint="Square logo shown on search cards and your listing header"
+            shape="rounded"
+            tint="powder"
+          />
           <input
             value={curName}
             onChange={(e) => setName(e.target.value)}

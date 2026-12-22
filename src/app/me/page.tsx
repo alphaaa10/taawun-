@@ -16,14 +16,16 @@ import {
 } from "@tabler/icons-react";
 import { APP_CONFIG } from "@/config/app";
 import { getActiveDataSource } from "@/data";
-import { useSession, useSignOut } from "@/hooks/use-queries";
+import { useSession, useSignOut, useUpdateProfile } from "@/hooks/use-queries";
 import { useUiStore } from "@/store/ui-store";
-import { Avatar, Button, Card } from "@/components/ui/primitives";
+import { Button, Card } from "@/components/ui/primitives";
 import { Badge } from "@/components/ui/feedback";
+import { AvatarUploader } from "@/components/shared/AvatarUploader";
 
 export default function MePage() {
   const { data: session } = useSession();
   const signOut = useSignOut();
+  const updateProfile = useUpdateProfile();
   const setAuthSheetOpen = useUiStore((s) => s.setAuthSheetOpen);
   const setDevDrawerOpen = useUiStore((s) => s.setDevDrawerOpen);
   const pushToast = useUiStore((s) => s.pushToast);
@@ -69,9 +71,27 @@ export default function MePage() {
       {/* Profile card */}
       <Card className="p-4">
         {session ? (
-          <div className="flex items-center gap-3.5">
-            <Avatar name={session.profile.displayName} tint="green" size="lg" />
-            <div className="min-w-0 flex-1">
+          <div className="space-y-3">
+            <AvatarUploader
+              name={session.profile.displayName}
+              value={session.profile.avatarUrl}
+              tint="green"
+              label=""
+              hint="Tap photo to upload or change your avatar"
+              disabled={updateProfile.isPending}
+              onChange={async (nextUrl) => {
+                try {
+                  await updateProfile.mutateAsync({
+                    userId: session.userId,
+                    patch: { avatarUrl: nextUrl },
+                  });
+                  pushToast(nextUrl ? "Profile photo updated" : "Profile photo removed", "success");
+                } catch {
+                  pushToast("Could not update profile photo", "danger");
+                }
+              }}
+            />
+            <div className="min-w-0">
               <div className="truncate text-[17px] font-semibold text-[var(--ink)]">
                 {session.profile.displayName}
               </div>

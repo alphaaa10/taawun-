@@ -336,7 +336,32 @@ export function createSupabaseRepositories(): TaawunRepositories {
         return withRetry(async () => {
           const dbPatch: Row = {};
           if (patch.displayName !== undefined) dbPatch.display_name = patch.displayName;
-          if (patch.avatarUrl !== undefined) dbPatch.avatar_url = patch.avatarUrl;
+          if (patch.avatarUrl !== undefined) {
+            if (patch.avatarUrl === "") {
+              dbPatch.avatar_url = null;
+            } else if (patch.avatarUrl.startsWith("data:")) {
+              let uploadedUrl: string | null = patch.avatarUrl;
+              try {
+                const blob = dataUrlToBlob(patch.avatarUrl);
+                const storagePath = `${userId}/avatar-${Date.now()}.webp`;
+                const { error: upErr } = await sb()
+                  .storage.from("avatars")
+                  .upload(storagePath, blob, {
+                    contentType: blob.type || "image/webp",
+                    upsert: false,
+                  });
+                if (!upErr) {
+                  const { data: pub } = sb().storage.from("avatars").getPublicUrl(storagePath);
+                  uploadedUrl = pub.publicUrl;
+                }
+              } catch {
+                // Keep data URL fallback if upload fails
+              }
+              dbPatch.avatar_url = uploadedUrl;
+            } else {
+              dbPatch.avatar_url = patch.avatarUrl;
+            }
+          }
           if (patch.phone !== undefined) dbPatch.phone = patch.phone;
           if (patch.areaText !== undefined) dbPatch.area_text = patch.areaText;
           if (patch.language !== undefined) dbPatch.language = patch.language;
@@ -577,6 +602,26 @@ export function createSupabaseRepositories(): TaawunRepositories {
             .single();
           if (error) throw error;
           const bizId = String((data as Row).id);
+          let resolvedLogoUrl: string | undefined = input.logoUrl || undefined;
+          if (input.logoUrl?.startsWith("data:")) {
+            try {
+              const blob = dataUrlToBlob(input.logoUrl);
+              const storagePath = `${ownerId}/${bizId}/logo-${Date.now()}.webp`;
+              const { error: upErr } = await sb()
+                .storage.from("business-photos")
+                .upload(storagePath, blob, {
+                  contentType: blob.type || "image/webp",
+                  upsert: false,
+                });
+              if (!upErr) {
+                const { data: pub } = sb().storage.from("business-photos").getPublicUrl(storagePath);
+                resolvedLogoUrl = pub.publicUrl;
+                await sb().from("businesses").update({ logo_url: resolvedLogoUrl }).eq("id", bizId);
+              }
+            } catch {
+              // Keep data URL fallback if bucket upload fails
+            }
+          }
           if (input.categoryIds.length > 0) {
             await sb()
               .from("business_categories")
@@ -622,10 +667,10 @@ export function createSupabaseRepositories(): TaawunRepositories {
             });
           }
           const mapped = mapBusiness(data as Row, input.categoryIds);
-          return { ...mapped, photos: uploadedPhotos };
+          return { ...mapped, logoUrl: resolvedLogoUrl ?? mapped.logoUrl, photos: uploadedPhotos };
         });
       },
-      async updateBusiness(id, _ownerId, input, resubmit = false) {
+      async updateBusiness(id, ownerId, input, resubmit = false) {
         return withRetry(async () => {
           const patch: Row = {};
           if (input.name !== undefined) patch.name = input.name;
@@ -633,6 +678,32 @@ export function createSupabaseRepositories(): TaawunRepositories {
           if (input.phone !== undefined) patch.phone = input.phone;
           if (input.googleMapsUrl !== undefined) patch.google_maps_url = input.googleMapsUrl || null;
           if (input.addressText !== undefined) patch.address_text = input.addressText;
+          if (input.logoUrl !== undefined) {
+            if (input.logoUrl === "") {
+              patch.logo_url = null;
+            } else if (input.logoUrl.startsWith("data:")) {
+              let uploadedUrl: string = input.logoUrl;
+              try {
+                const blob = dataUrlToBlob(input.logoUrl);
+                const storagePath = `${ownerId}/${id}/logo-${Date.now()}.webp`;
+                const { error: upErr } = await sb()
+                  .storage.from("business-photos")
+                  .upload(storagePath, blob, {
+                    contentType: blob.type || "image/webp",
+                    upsert: false,
+                  });
+                if (!upErr) {
+                  const { data: pub } = sb().storage.from("business-photos").getPublicUrl(storagePath);
+                  uploadedUrl = pub.publicUrl;
+                }
+              } catch {
+                // Keep data URL fallback if upload fails
+              }
+              patch.logo_url = uploadedUrl;
+            } else {
+              patch.logo_url = input.logoUrl;
+            }
+          }
           if (input.hours !== undefined) {
             patch.hours = input.hours;
             patch.is_24h = input.hours.mode === "24h";
