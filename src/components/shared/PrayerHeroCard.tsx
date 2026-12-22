@@ -155,7 +155,7 @@ export function PrayerHeroCard({
           {showQuickActions ? (
             <Link
               href="/masjid/qibla"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#FDE68A]/90 bg-gradient-to-br from-[#F5C542] via-[#FDE68A] to-white px-3.5 py-2 text-[13px] font-semibold text-[#3D2E05] shadow-[0_0_16px_rgba(245,197,66,0.55)] transition-all hover:shadow-[0_0_24px_rgba(253,230,138,0.85)] active:scale-[0.98]"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#FDE68A]/90 bg-gradient-to-br from-[#F5C542] via-[#FDE68A] to-white px-3.5 py-2 text-[13px] font-semibold text-[#3D2E05] transition-transform active:scale-[0.98]"
             >
               <IconCompass size={16} stroke={2} />
               Qibla
