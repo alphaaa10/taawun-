@@ -114,10 +114,10 @@ function LeafletMapInner({
         scrollWheelZoom={false}
         ref={setMapInstance}
       >
-        {/* High-clarity CARTO Voyager Retina tiles — modern, calm aesthetic matching Taawun */}
+        {/* Standard OpenStreetMap raster tiles (100% free, no API key required) */}
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-          url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxZoom={19}
         />
         {draggablePin ? (
@@ -281,8 +281,8 @@ export function SafeMapView(props: {
       <p className="flex items-center gap-1 px-1 text-[11px] text-[var(--ink-2)]">
         <IconMapPin size={12} stroke={1.6} />
         {props.draggablePin
-          ? "Tap map, drag pin, or press GPS to set exact spot · © CARTO & OSM"
-          : "Map data © OpenStreetMap contributors © CARTO"}
+          ? "Tap map, drag pin, or press GPS to set exact spot · © OpenStreetMap"
+          : "Map data © OpenStreetMap contributors"}
       </p>
     </div>
   );

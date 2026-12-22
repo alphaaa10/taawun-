@@ -136,3 +136,7 @@ body {
   background: var(--page);
   z-index: 1;
 }
+
+.leaflet-tile-pane {
+  filter: saturate(0.75) brightness(1.03) contrast(0.96);
+}
