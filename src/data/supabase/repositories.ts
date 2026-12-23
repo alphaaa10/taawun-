@@ -514,6 +514,35 @@ export function createSupabaseRepositories(): TaawunRepositories {
               score: 1,
             };
           });
+          // Hydrate photos when search_businesses RPC doesn't include business_photos
+          const missingPhotoIds = items.filter((b) => b.photos.length === 0).map((b) => b.id);
+          if (missingPhotoIds.length > 0) {
+            const { data: photoRows } = await sb()
+              .from("business_photos")
+              .select("id, business_id, url, alt, sort")
+              .in("business_id", missingPhotoIds)
+              .order("sort", { ascending: true });
+            if (photoRows && photoRows.length > 0) {
+              const photoMap = new Map<string, Business["photos"]>();
+              for (const row of photoRows as Row[]) {
+                const bid = String(row.business_id);
+                const list = photoMap.get(bid) ?? [];
+                list.push({
+                  id: String(row.id),
+                  url: String(row.url),
+                  alt: String(row.alt ?? ""),
+                  sort: Number(row.sort ?? 0),
+                });
+                photoMap.set(bid, list);
+              }
+              for (const item of items) {
+                if (item.photos.length === 0) {
+                  const found = photoMap.get(item.id);
+                  if (found) item.photos = found;
+                }
+              }
+            }
+          }
           const filtered = params.openNow ? items.filter((b) => b.isOpenNow) : items;
           return { items: filtered, total: filtered.length };
         });

@@ -229,7 +229,12 @@ export default function HomePage() {
                 <Link key={biz.id} href={`/business/${biz.id}`} className="w-[248px] shrink-0">
                   <Card className="h-full p-3.5 hover:border-[var(--border-strong)]">
                     <div className="flex items-start gap-2.5">
-                      <Avatar name={biz.name} tint={cat?.tint ?? "powder"} size="sm" />
+                      <Avatar
+                        name={biz.name}
+                        src={biz.logoUrl || biz.photos[0]?.url}
+                        tint={cat?.tint ?? "powder"}
+                        size="sm"
+                      />
                       <div className="min-w-0 flex-1">
                         <h3 className="truncate text-[15px] font-semibold text-[var(--ink)]">
                           {biz.name}
