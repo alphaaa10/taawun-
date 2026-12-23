@@ -3,16 +3,12 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 import {
-  IconBell,
   IconBuildingMosque,
   IconChevronRight,
   IconHeartHandshake,
   IconLogin,
   IconMapPin,
-  IconRefresh,
-  IconShieldCheck,
   IconTools,
   IconToolsKitchen2,
 } from "@tabler/icons-react";
@@ -34,25 +30,22 @@ import { formatDistanceKm } from "@/lib/geo";
 import { useRealtimeAnnouncements } from "@/hooks/use-realtime-announcements";
 import { PrayerHeroCard } from "@/components/shared/PrayerHeroCard";
 import { LocationSheet } from "@/components/shared/LocationSheet";
+import { QuickAccountDrawer } from "@/components/shared/QuickAccountDrawer";
 import { SearchBar } from "@/components/ui/navigation";
-import { Avatar, Card, IconButton, Skeleton, Tile } from "@/components/ui/primitives";
+import { Avatar, Card, Skeleton, Tile } from "@/components/ui/primitives";
 import { Badge, ErrorState, Rating, VerifiedBadge } from "@/components/ui/feedback";
 
 export default function HomePage() {
   const router = useRouter();
-  const qc = useQueryClient();
   const { locality, lat, lng } = useActiveLocation();
   const hijriOffset = useUiStore((s) => s.hijriOffset);
   const primaryMasjidId = useUiStore((s) => s.primaryMasjidId);
   const [locOpen, setLocOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
 
   const { data: session } = useSession();
   const setAuthSheetOpen = useUiStore((s) => s.setAuthSheetOpen);
   useRealtimeAnnouncements();
-  const isStaff =
-    session?.role === "moderator" ||
-    session?.role === "admin" ||
-    session?.role === "super_admin";
   const { data: myMasjid } = useMasjid(primaryMasjidId, lat, lng);
   const { data: categories } = useCategories();
   const { data: follows } = useFollows(session?.userId);
@@ -111,41 +104,43 @@ export default function HomePage() {
             <IconMapPin size={13} stroke={1.9} className="text-[var(--indigo)]" />
             <span>{locality.name} ▾</span>
           </button>
-          {!session ? (
+        </div>
+        <div className="flex shrink-0 items-center">
+          {session ? (
+            <button
+              type="button"
+              onClick={() => setAccountOpen(true)}
+              aria-label="Open account menu"
+              className="relative inline-flex h-11 w-11 items-center justify-center rounded-full ring-2 ring-[var(--border)] transition-transform hover:ring-[var(--indigo)]/50 active:scale-[0.96] cursor-pointer"
+            >
+              <Avatar
+                name={session.profile.displayName || "Me"}
+                src={session.profile.avatarUrl}
+                tint="green"
+                size="sm"
+              />
+              {unreadCount > 0 ? (
+                <span className="absolute end-0.5 top-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface)] bg-[var(--indigo)]" />
+              ) : null}
+            </button>
+          ) : (
             <button
               type="button"
               onClick={() => setAuthSheetOpen(true)}
-              className="ms-1.5 mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--indigo)] px-3 py-1 text-[12px] font-medium text-white cursor-pointer hover:bg-[var(--indigo-hover)]"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[var(--indigo)] px-3.5 py-2 text-[13px] font-medium text-white cursor-pointer hover:bg-[var(--indigo-hover)]"
             >
-              <IconLogin size={13} stroke={2} />
+              <IconLogin size={15} stroke={2} />
               <span>Sign in</span>
             </button>
-          ) : isStaff ? (
-            <Link
-              href="/admin"
-              className="ms-1.5 mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--green-tint)] px-3 py-1 text-[12px] font-medium text-[var(--green-dark)]"
-            >
-              <IconShieldCheck size={13} stroke={2} />
-              <span>Admin</span>
-            </Link>
-          ) : null}
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <IconButton label="Refresh" onClick={() => qc.invalidateQueries()}>
-            <IconRefresh size={19} stroke={1.7} />
-          </IconButton>
-          <Link
-            href="/me/notifications"
-            aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
-            className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl text-[var(--ink)] hover:bg-[var(--grid)]/60"
-          >
-            <IconBell size={21} stroke={1.8} />
-            {unreadCount > 0 ? (
-              <span className="absolute end-2.5 top-2.5 h-2 w-2 rounded-full bg-[var(--indigo)]" />
-            ) : null}
-          </Link>
+          )}
         </div>
       </header>
+
+      <QuickAccountDrawer
+        open={accountOpen}
+        onClose={() => setAccountOpen(false)}
+        unreadCount={unreadCount}
+      />
 
       {/* Search bar */}
       <SearchBar
