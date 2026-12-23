@@ -84,7 +84,7 @@ export default function HomePage() {
     : undefined;
 
   return (
-    <div className="space-y-5 px-4 pb-24 pt-5 pt-safe">
+    <div className="space-y-5 px-5 pb-24 pt-[calc(env(safe-area-inset-top,0px)+24px)]">
       {/* Greeting header */}
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -127,7 +127,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setAuthSheetOpen(true)}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[var(--indigo)] px-3.5 py-2 text-[13px] font-medium text-white cursor-pointer hover:bg-[var(--indigo-hover)]"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-[var(--indigo)] px-3.5 py-2 text-[13px] font-medium text-white cursor-pointer hover:bg-[var(--indigo-hover)]"
             >
               <IconLogin size={15} stroke={2} />
               <span>Sign in</span>
