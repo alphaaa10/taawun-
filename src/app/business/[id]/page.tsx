@@ -204,7 +204,12 @@ export default function BusinessDetailPage() {
         {/* Hero */}
         <Card className="p-5">
           <div className="flex items-start gap-4">
-            <Avatar name={biz.name} src={biz.logoUrl} tint={primaryCat?.tint ?? "powder"} size="lg" />
+            <Avatar
+              name={biz.name}
+              src={biz.logoUrl || biz.photos[0]?.url}
+              tint={primaryCat?.tint ?? "powder"}
+              size="lg"
+            />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 {biz.verifiedAt ? <VerifiedBadge kind="business" verifiedAt={biz.verifiedAt} /> : null}

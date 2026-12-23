@@ -451,7 +451,11 @@ export default function AddBusinessPage() {
               <p className="text-[13px] text-[var(--ink-2)]">Preview of how neighbours will see your listing:</p>
               <div className="rounded-xl border border-[var(--border)] bg-[var(--page)] p-3.5">
                 <div className="flex items-start gap-3">
-                  <Avatar name={name || "New Business"} src={logoUrl || undefined} tint="powder" />
+                  <Avatar
+                    name={name || "New Business"}
+                    src={logoUrl || photos[0]?.url || undefined}
+                    tint="powder"
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold text-[var(--ink)]">{name || "Untitled Business"}</div>
                     <div className="text-[13px] text-[var(--ink-2)]">{selectedLoc} · {phone || "No phone"}</div>
