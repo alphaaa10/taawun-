@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 
 const HIDDEN_PREFIXES = [
   "/onboarding",
-  "/business/new",
+  "/business/",
   "/charity/need-help",
   "/charity/volunteer",
   "/charity/zakat",

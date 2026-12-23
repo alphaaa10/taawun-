@@ -387,7 +387,7 @@ export default function BusinessDetailPage() {
       </div>
 
       {/* Sticky bottom action bar */}
-      <div className="fixed bottom-16 start-1/2 z-30 flex w-full max-w-[480px] -translate-x-1/2 gap-2 border-t border-[var(--border)] bg-[var(--surface)]/95 p-3 backdrop-blur-sm">
+      <div className="fixed bottom-0 start-1/2 z-30 flex w-full max-w-[480px] -translate-x-1/2 gap-2 border-t border-[var(--border)] bg-[var(--surface)]/95 px-3 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] backdrop-blur-sm">
         {biz.showPhone ? <CallButton phone={biz.phone} variant="primary" className="flex-1" /> : null}
         {biz.showWhatsapp && biz.whatsapp ? (
           <WhatsAppButton

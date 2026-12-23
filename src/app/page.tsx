@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  IconBrandWhatsapp,
   IconBuildingMosque,
   IconChevronRight,
   IconHeartHandshake,
@@ -12,6 +13,7 @@ import {
   IconTools,
   IconToolsKitchen2,
 } from "@tabler/icons-react";
+import { APP_CONFIG } from "@/config/app";
 import {
   useBusinessSearch,
   useCampaigns,
@@ -354,6 +356,18 @@ export default function HomePage() {
               ))}
           </div>
         )}
+      </section>
+
+      <section className="pt-2">
+        <a
+          href={`https://wa.me/${APP_CONFIG.developerWhatsapp}?text=${encodeURIComponent("Assalamu alaikum, I have some feedback for Taawun:")}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-3 text-[14px] font-medium text-[var(--ink)] transition-colors hover:bg-[var(--page)]"
+        >
+          <IconBrandWhatsapp size={19} stroke={1.9} className="text-[#25D366]" />
+          <span>Give feedback to developer</span>
+        </a>
       </section>
 
       <LocationSheet open={locOpen} onClose={() => setLocOpen(false)} />
