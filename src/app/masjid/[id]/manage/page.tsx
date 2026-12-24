@@ -14,12 +14,12 @@ import {
   useUpdatePledgeStatus,
 } from "@/hooks/use-queries";
 import { useUiStore } from "@/store/ui-store";
-import { formatInr } from "@/lib/format";
+import { formatInr, formatRelativeDays } from "@/lib/format";
 import { formatTime12h } from "@/lib/hours";
 import type { AnnouncementType, HelpRequestStatus, JamaatPrayerKey } from "@/domain/types";
 import { TopBar } from "@/components/ui/navigation";
 import { Button, Card, SegmentedControl, Skeleton } from "@/components/ui/primitives";
-import { Badge, ErrorState } from "@/components/ui/feedback";
+import { Badge, CallButton, ErrorState, WhatsAppButton } from "@/components/ui/feedback";
 import { AvatarUploader } from "@/components/shared/AvatarUploader";
 
 const DEFAULT_PRAYERS: Array<{ prayer: JamaatPrayerKey; defaultTime: string }> = [
@@ -367,31 +367,66 @@ export default function MasjidManagePage() {
               <Card className="p-4 text-[14px] text-[var(--ink-2)]">No help requests assigned to this masjid.</Card>
             ) : (
               helpReqs!.map((r) => (
-                <Card key={r.id} className="space-y-2 p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-[var(--ink)]">
-                      {r.needCategory.replace("_", " ")} · {r.locality}
-                    </span>
-                    <Badge variant="neutral">{r.status.replace("_", " ")}</Badge>
+                <Card key={r.id} className="space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="font-semibold capitalize text-[var(--ink)]">
+                        {r.needCategory.replace("_", " ")} · {r.locality}
+                      </span>
+                      <p className="text-[12px] text-[var(--ink-2)]">
+                        {r.requesterFirstName || "Community member"} · Household of {r.householdSize} · {formatRelativeDays(r.createdAt)}
+                      </p>
+                    </div>
+                    <Badge variant={r.status === "verified" || r.status === "fulfilled" ? "open" : "neutral"}>
+                      {r.status.replace("_", " ")}
+                    </Badge>
                   </div>
-                  <p className="text-[13px] text-[var(--ink-2)]">
-                    Household of {r.householdSize} · {r.contactPhone}
-                  </p>
-                  <select
-                    aria-label="Update status"
-                    value={r.status}
-                    onChange={(e) =>
-                      updateHelp.mutate(
-                        { id: r.id, status: e.target.value as HelpRequestStatus, verifiedBy: session?.userId },
-                        { onSuccess: () => pushToast("Status updated", "success") },
-                      )
-                    }
-                    className="min-h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px]"
-                  >
-                    {["submitted", "under_verification", "verified", "being_helped", "fulfilled", "closed"].map((st) => (
-                      <option key={st} value={st}>{st.replace("_", " ")}</option>
-                    ))}
-                  </select>
+
+                  {r.description ? (
+                    <div className="rounded-xl bg-[var(--page)] p-3 text-[13px] leading-relaxed text-[var(--ink)] whitespace-pre-wrap">
+                      {r.description}
+                    </div>
+                  ) : (
+                    <p className="text-[12px] italic text-[var(--ink-2)]">No extra details provided.</p>
+                  )}
+
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2.5 text-[12px] text-[var(--ink-2)]">
+                    <strong className="text-[var(--ink)]">Phone:</strong> {r.contactPhone}
+                    {r.contactWhatsapp && r.contactWhatsapp !== r.contactPhone ? (
+                      <>
+                        {" · "}
+                        <strong className="text-[var(--ink)]">WhatsApp:</strong> {r.contactWhatsapp}
+                      </>
+                    ) : null}
+                  </div>
+
+                  <div className="flex gap-2">
+                    <CallButton phone={r.contactPhone} variant="secondary" className="flex-1" />
+                    <WhatsAppButton
+                      phone={r.contactWhatsapp || r.contactPhone}
+                      message={`Assalamu alaikum, reaching out privately regarding your help request on Taawun.`}
+                      className="flex-1"
+                    />
+                  </div>
+
+                  <label className="block space-y-1 text-[12px] font-medium text-[var(--ink-2)]">
+                    Update status
+                    <select
+                      aria-label="Update status"
+                      value={r.status}
+                      onChange={(e) =>
+                        updateHelp.mutate(
+                          { id: r.id, status: e.target.value as HelpRequestStatus, verifiedBy: session?.userId },
+                          { onSuccess: () => pushToast("Status updated", "success") },
+                        )
+                      }
+                      className="min-h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] text-[var(--ink)]"
+                    >
+                      {["submitted", "under_verification", "verified", "being_helped", "fulfilled", "closed"].map((st) => (
+                        <option key={st} value={st}>{st.replace("_", " ")}</option>
+                      ))}
+                    </select>
+                  </label>
                 </Card>
               ))
             )}
