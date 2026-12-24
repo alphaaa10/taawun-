@@ -187,6 +187,7 @@ export interface Masjid {
   name: string;
   slug: string;
   addressText: string;
+  googleMapsUrl?: string;
   locality: string;
   city: string;
   lat: number;

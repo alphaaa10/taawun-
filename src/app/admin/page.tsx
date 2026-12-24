@@ -60,6 +60,7 @@ export default function AdminQueuePage() {
   const [showAddMasjid, setShowAddMasjid] = useState(false);
   const [mName, setMName] = useState("");
   const [mAddress, setMAddress] = useState("");
+  const [mGoogleMapsUrl, setMGoogleMapsUrl] = useState("");
   const [mLocality, setMLocality] = useState(APP_CONFIG.localities[0]?.name ?? "Vasai West");
   const [mPhone, setMPhone] = useState("");
   const [mPhotoUrl, setMPhotoUrl] = useState("");
@@ -449,6 +450,13 @@ export default function AdminQueuePage() {
                     placeholder="Full address *"
                     className="min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-[14px]"
                   />
+                  <input
+                    type="url"
+                    value={mGoogleMapsUrl}
+                    onChange={(e) => setMGoogleMapsUrl(e.target.value)}
+                    placeholder="Google Maps link (optional)"
+                    className="min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-[14px]"
+                  />
                   <select
                     value={mLocality}
                     onChange={(e) => {
@@ -547,6 +555,7 @@ export default function AdminQueuePage() {
                         await createMasjid.mutateAsync({
                           name: mName.trim(),
                           addressText: mAddress.trim(),
+                          googleMapsUrl: mGoogleMapsUrl.trim() || undefined,
                           locality: mLocality,
                           city: APP_CONFIG.defaultCity,
                           lat: mLat,
@@ -559,6 +568,7 @@ export default function AdminQueuePage() {
                         });
                         setMName("");
                         setMAddress("");
+                        setMGoogleMapsUrl("");
                         setMPhone("");
                         setMPhotoUrl("");
                         setMGpsSaved(false);

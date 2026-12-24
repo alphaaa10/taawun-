@@ -197,6 +197,7 @@ export default function MasjidDetailPage() {
             lng={masjid.lng}
             addressText={masjid.addressText}
             placeName={masjid.name}
+            googleMapsUrl={masjid.googleMapsUrl}
           />
         </Card>
 

@@ -104,6 +104,7 @@ export interface MasjidRepo {
     facilities: string[];
     phone?: string;
     photoUrl?: string;
+    googleMapsUrl?: string;
     showCommitteeContact?: boolean;
     verified?: boolean;
   }): Promise<Masjid>;

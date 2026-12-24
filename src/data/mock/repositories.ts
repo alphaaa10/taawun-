@@ -527,6 +527,7 @@ export function createMockRepositories(): TaawunRepositories {
             name: input.name,
             slug: `${slugify(input.name)}-${Date.now().toString(36).slice(-4)}`,
             addressText: input.addressText,
+            googleMapsUrl: input.googleMapsUrl || undefined,
             locality: input.locality,
             city: input.city,
             lat: input.lat,

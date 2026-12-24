@@ -15,6 +15,7 @@ import {
 } from "@/hooks/use-queries";
 import { useUiStore } from "@/store/ui-store";
 import { formatInr } from "@/lib/format";
+import { formatTime12h } from "@/lib/hours";
 import type { AnnouncementType, HelpRequestStatus, JamaatPrayerKey } from "@/domain/types";
 import { TopBar } from "@/components/ui/navigation";
 import { Button, Card, SegmentedControl, Skeleton } from "@/components/ui/primitives";
@@ -50,7 +51,9 @@ export default function MasjidManagePage() {
   const [noticeBody, setNoticeBody] = useState("");
   const [campTitle, setCampTitle] = useState("");
   const [campGoal, setCampGoal] = useState("");
+  const [mapsUrl, setMapsUrl] = useState<string | null>(null);
   const [savingLogo, setSavingLogo] = useState(false);
+  const [savingMaps, setSavingMaps] = useState(false);
 
   if (isLoading) {
     return (
@@ -146,7 +149,7 @@ export default function MasjidManagePage() {
       <TopBar title="Manage masjid" subtitle={masjid.name} backHref={`/masjid/${masjid.id}`} />
 
       <div className="space-y-4 p-4">
-        <Card className="p-4">
+        <Card className="space-y-3 p-4">
           <AvatarUploader
             name={masjid.name}
             value={masjid.photoUrl}
@@ -169,6 +172,41 @@ export default function MasjidManagePage() {
               }
             }}
           />
+          <div className="space-y-1.5 border-t border-[var(--border)] pt-3">
+            <label className="block text-[13px] font-medium text-[var(--ink)]">
+              Google Maps link (optional)
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="url"
+                value={mapsUrl ?? masjid.googleMapsUrl ?? ""}
+                onChange={(e) => setMapsUrl(e.target.value)}
+                placeholder="https://maps.app.goo.gl/..."
+                className="min-h-10 flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px]"
+              />
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={savingMaps}
+                onClick={async () => {
+                  setSavingMaps(true);
+                  try {
+                    await repos.masjid.updateMasjid(masjid.id, {
+                      googleMapsUrl: (mapsUrl ?? masjid.googleMapsUrl ?? "").trim(),
+                    });
+                    qc.invalidateQueries({ queryKey: ["masjid", masjid.id] });
+                    pushToast("Google Maps link saved", "success");
+                  } catch {
+                    pushToast("Could not save Google Maps link", "danger");
+                  } finally {
+                    setSavingMaps(false);
+                  }
+                }}
+              >
+                {savingMaps ? "Saving…" : "Save"}
+              </Button>
+            </div>
+          </div>
         </Card>
 
         <SegmentedControl<"jamaat" | "notices" | "pledges" | "help">
@@ -201,12 +239,17 @@ export default function MasjidManagePage() {
                 <span className="text-[14px] font-medium capitalize text-[var(--ink)]">
                   {entry.prayer}
                 </span>
-                <input
-                  type="time"
-                  value={times[entry.prayer] ?? entry.time}
-                  onChange={(e) => setTimes((prev) => ({ ...prev, [entry.prayer]: e.target.value }))}
-                  className="min-h-10 rounded-xl border border-[var(--border-strong)] px-3 text-[14px]"
-                />
+                <div className="flex items-center gap-2">
+                  <span className="text-[12px] font-medium tabular-nums text-[var(--ink-2)]">
+                    {formatTime12h(times[entry.prayer] ?? entry.time)}
+                  </span>
+                  <input
+                    type="time"
+                    value={times[entry.prayer] ?? entry.time}
+                    onChange={(e) => setTimes((prev) => ({ ...prev, [entry.prayer]: e.target.value }))}
+                    className="min-h-10 rounded-xl border border-[var(--border-strong)] px-3 text-[14px]"
+                  />
+                </div>
               </div>
             ))}
             <Button fullWidth onClick={handleSaveJamaat}>Save jamaat times</Button>

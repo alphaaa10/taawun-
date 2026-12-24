@@ -101,9 +101,12 @@ create policy storage_campaign_write on storage.objects
   );
 
 -- 7. Allow admins and super_admins to add new masjids directly from /admin
+alter table public.masjids
+  add column if not exists google_maps_url text;
+
 drop policy if exists masjids_insert on public.masjids;
 create policy masjids_insert on public.masjids
   for insert
   with check (public.is_admin());
 
-select 'Migration 004 applied: staff campaigns, storage policy, and admin masjid creation ready' as result;
+select 'Migration 004 applied: staff campaigns, storage policy, masjid google_maps_url, and admin creation ready' as result;

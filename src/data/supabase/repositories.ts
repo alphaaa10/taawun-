@@ -160,6 +160,7 @@ function mapMasjid(row: Row, jamaatTimes: JamaatTimeEntry[] = []): Masjid {
     name: String(row.name),
     slug: String(row.slug),
     addressText: String(row.address_text ?? ""),
+    googleMapsUrl: row.google_maps_url ? String(row.google_maps_url) : undefined,
     locality: String(row.locality ?? ""),
     city: String(row.city ?? APP_CONFIG.defaultCity),
     lat: Number(row.lat ?? APP_CONFIG.defaultLat),
@@ -961,6 +962,7 @@ export function createSupabaseRepositories(): TaawunRepositories {
               name: input.name,
               slug,
               address_text: input.addressText,
+              google_maps_url: input.googleMapsUrl || null,
               locality: input.locality,
               city: input.city,
               location: `SRID=4326;POINT(${input.lng} ${input.lat})`,
@@ -984,6 +986,7 @@ export function createSupabaseRepositories(): TaawunRepositories {
           const dbPatch: Row = {};
           if (patch.name) dbPatch.name = patch.name;
           if (patch.addressText) dbPatch.address_text = patch.addressText;
+          if (patch.googleMapsUrl !== undefined) dbPatch.google_maps_url = patch.googleMapsUrl || null;
           if (patch.facilities) dbPatch.facilities = patch.facilities;
           if (patch.showCommitteeContact !== undefined) dbPatch.show_committee_contact = patch.showCommitteeContact;
           if (patch.photoUrl !== undefined) {
