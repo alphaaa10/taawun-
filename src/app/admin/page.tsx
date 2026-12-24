@@ -7,10 +7,12 @@ import { repos } from "@/data";
 import {
   useClaims,
   useModerateBusiness,
+  useModerateCampaign,
   useModerateClaim,
   useNearbyMasjids,
   useOpenReports,
   usePendingBusinesses,
+  usePendingCampaigns,
   useResolveReport,
   useSession,
 } from "@/hooks/use-queries";
@@ -30,10 +32,12 @@ export default function AdminQueuePage() {
   const { data: masjids, isLoading: masjidsLoading } = useNearbyMasjids(lat, lng, 100);
 
   const isSuperAdmin = session?.role === "super_admin";
+  const isAdmin = session?.role === "admin" || isSuperAdmin;
   const allowed =
     session?.role === "moderator" ||
-    session?.role === "admin" ||
-    isSuperAdmin;
+    isAdmin;
+
+  const { data: pendingCampaigns, isLoading: campLoading } = usePendingCampaigns(allowed);
 
   const { data: users } = useQuery({
     queryKey: ["adminProfiles"],
@@ -42,11 +46,12 @@ export default function AdminQueuePage() {
   });
 
   const modBiz = useModerateBusiness();
+  const modCamp = useModerateCampaign();
   const modClaim = useModerateClaim();
   const resolveRep = useResolveReport();
   const pushToast = useUiStore((s) => s.pushToast);
 
-  const [tab, setTab] = useState<"businesses" | "claims" | "reports" | "masjids" | "roles">("businesses");
+  const [tab, setTab] = useState<"businesses" | "campaigns" | "claims" | "reports" | "masjids" | "roles">("businesses");
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
 
   if (!allowed) {
@@ -73,6 +78,7 @@ export default function AdminQueuePage() {
         <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5" role="tablist" aria-label="Admin sections">
           {[
             { id: "businesses" as const, label: `Listings (${pendingBiz?.length ?? 0})` },
+            { id: "campaigns" as const, label: `Campaigns (${pendingCampaigns?.length ?? 0})` },
             { id: "claims" as const, label: `Claims (${(claims ?? []).filter((c) => c.status === "pending").length})` },
             { id: "reports" as const, label: `Reports (${reports?.length ?? 0})` },
             { id: "masjids" as const, label: `Masjids (${masjids?.length ?? 0})` },
@@ -181,6 +187,105 @@ export default function AdminQueuePage() {
                       Reject
                     </Button>
                   </div>
+                </Card>
+              ))}
+            </div>
+          )
+        ) : null}
+
+        {tab === "campaigns" ? (
+          campLoading ? (
+            <Skeleton className="h-32 rounded-2xl" />
+          ) : (pendingCampaigns?.length ?? 0) === 0 ? (
+            <EmptyState title="No pending campaigns." />
+          ) : (
+            <div className="space-y-3">
+              {pendingCampaigns!.map((c) => (
+                <Card key={c.id} className="space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h2 className="font-semibold text-[var(--ink)]">{c.title}</h2>
+                      <p className="text-[13px] text-[var(--ink-2)]">
+                        {c.charityCategory.replace("_", " ")} · {c.locality} · {c.masjidName}
+                      </p>
+                    </div>
+                    <Badge variant={c.urgency === "urgent" ? "urgent" : "neutral"}>
+                      {c.urgency === "urgent" ? "Urgent" : "Pending"}
+                    </Badge>
+                  </div>
+
+                  <p className="text-[13px] text-[var(--ink-2)]">{c.description}</p>
+
+                  <div className="rounded-xl bg-[var(--page)] p-3 text-[12px] space-y-1 text-[var(--ink-2)]">
+                    {c.goalAmount ? (
+                      <div><strong className="text-[var(--ink)]">Goal:</strong> ₹{c.goalAmount.toLocaleString("en-IN")}</div>
+                    ) : null}
+                    {c.donationInfoOverride?.upiId ? (
+                      <div><strong className="text-[var(--ink)]">UPI:</strong> {c.donationInfoOverride.upiId}</div>
+                    ) : null}
+                    {c.donationInfoOverride?.cashContactPhone ? (
+                      <div>
+                        <strong className="text-[var(--ink)]">Contact:</strong>{" "}
+                        {c.donationInfoOverride.cashContactName ? `${c.donationInfoOverride.cashContactName} · ` : ""}
+                        {c.donationInfoOverride.cashContactPhone}
+                      </div>
+                    ) : null}
+                    {c.donationInfoOverride?.cashNote ? (
+                      <div><strong className="text-[var(--ink)]">Note:</strong> {c.donationInfoOverride.cashNote}</div>
+                    ) : null}
+                  </div>
+
+                  {isAdmin ? (
+                    <>
+                      <input
+                        value={rejectReasons[c.id] ?? ""}
+                        onChange={(e) =>
+                          setRejectReasons((prev) => ({ ...prev, [c.id]: e.target.value }))
+                        }
+                        placeholder="Rejection reason (optional)"
+                        className="min-h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px]"
+                      />
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          fullWidth
+                          disabled={modCamp.isPending}
+                          onClick={() =>
+                            modCamp.mutate(
+                              { id: c.id, decision: "live" },
+                              { onSuccess: () => pushToast("Campaign approved and live!", "success") },
+                            )
+                          }
+                        >
+                          Approve (Go live)
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          fullWidth
+                          disabled={modCamp.isPending}
+                          onClick={() =>
+                            modCamp.mutate(
+                              {
+                                id: c.id,
+                                decision: "rejected",
+                                reason:
+                                  (rejectReasons[c.id] ?? "").trim() ||
+                                  "Please add clearer verification details and resubmit.",
+                              },
+                              { onSuccess: () => pushToast("Campaign rejected", "info") },
+                            )
+                          }
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-[12px] text-[var(--ink-2)]">
+                      Only admins or super admins can approve or reject campaigns.
+                    </p>
+                  )}
                 </Card>
               ))}
             </div>

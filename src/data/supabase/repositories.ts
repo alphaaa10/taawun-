@@ -210,9 +210,9 @@ function mapCampaign(row: Row, masjidName = "Verified Masjid"): Campaign {
           : "money";
   return {
     id: String(row.id),
-    masjidId: String(row.masjid_id),
-    masjidName,
-    masjidVerified: true,
+    masjidId: row.masjid_id ? String(row.masjid_id) : "",
+    masjidName: row.masjid_id ? masjidName : "Admin verified team",
+    masjidVerified: Boolean(row.masjid_id),
     organizerId: String(row.organizer_id ?? ""),
     type: String(row.type ?? "general") as Campaign["type"],
     charityCategory: inferredCategory,
@@ -224,6 +224,7 @@ function mapCampaign(row: Row, masjidName = "Verified Masjid"): Campaign {
     urgency: (String(row.urgency ?? "normal") as Campaign["urgency"]),
     deadline: row.deadline ? String(row.deadline) : undefined,
     status: String(row.status ?? "live") as Campaign["status"],
+    rejectionReason: row.rejection_reason ? String(row.rejection_reason) : undefined,
     coverUrl: row.cover_url ? String(row.cover_url) : undefined,
     donationInfoOverride: (row.donation_info && typeof row.donation_info === "object"
       ? row.donation_info
@@ -1141,6 +1142,19 @@ export function createSupabaseRepositories(): TaawunRepositories {
           );
         });
       },
+      async listPending() {
+        return withRetry(async () => {
+          const { data, error } = await sb()
+            .from("campaigns")
+            .select("*, masjids(name), campaign_updates(*)")
+            .eq("status", "pending")
+            .order("created_at", { ascending: false });
+          if (error) throw error;
+          return (data ?? []).map((r) =>
+            mapCampaign(r as Row, String(((r as Row).masjids as Row | null)?.name ?? "Admin verified team")),
+          );
+        });
+      },
       async listAllForMasjid(masjidId) {
         return withRetry(async () => {
           const { data, error } = await sb()
@@ -1172,7 +1186,7 @@ export function createSupabaseRepositories(): TaawunRepositories {
           const { data, error } = await sb()
             .from("campaigns")
             .insert({
-              masjid_id: input.masjidId,
+              masjid_id: input.masjidId || null,
               organizer_id: input.organizerId,
               type: input.type,
               charity_category: input.charityCategory,
@@ -1184,11 +1198,31 @@ export function createSupabaseRepositories(): TaawunRepositories {
               deadline: input.deadline ?? null,
               status: input.status,
               cover_url: input.coverUrl ?? null,
+              donation_info: input.donationInfoOverride ?? null,
             })
             .select("*")
             .single();
           if (error) throw error;
           return mapCampaign(data as Row, input.masjidName);
+        });
+      },
+      async moderateCampaign(id, decision, reason) {
+        return withRetry(async () => {
+          const patch: Row = {
+            status: decision,
+            rejection_reason: decision === "rejected" ? reason ?? null : null,
+          };
+          const { data, error } = await sb()
+            .from("campaigns")
+            .update(patch)
+            .eq("id", id)
+            .select("*, masjids(name), campaign_updates(*)")
+            .single();
+          if (error) throw error;
+          return mapCampaign(
+            data as Row,
+            String(((data as Row).masjids as Row | null)?.name ?? "Admin verified team"),
+          );
         });
       },
       async addUpdate(campaignId, authorId, body, photoPaths) {

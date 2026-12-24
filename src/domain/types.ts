@@ -244,7 +244,7 @@ export interface Announcement {
 
 export type CampaignType = "general" | "family_need" | "seasonal";
 export type CharityCategory = "money" | "clothes" | "food_supply";
-export type CampaignStatus = "draft" | "live" | "completed" | "closed";
+export type CampaignStatus = "draft" | "pending" | "live" | "rejected" | "completed" | "closed";
 
 export interface CampaignUpdate {
   id: string;
@@ -271,6 +271,7 @@ export interface Campaign {
   urgency: "normal" | "urgent";
   deadline?: string;
   status: CampaignStatus;
+  rejectionReason?: string;
   coverUrl?: string;
   donationInfoOverride?: DonationInfo;
   updates: CampaignUpdate[];

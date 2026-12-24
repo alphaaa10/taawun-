@@ -3,8 +3,8 @@
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { IconCash, IconHanger, IconPackage } from "@tabler/icons-react";
-import { useCampaigns } from "@/hooks/use-queries";
+import { IconCash, IconHanger, IconPackage, IconPlus } from "@tabler/icons-react";
+import { useCampaigns, useSession } from "@/hooks/use-queries";
 import type { CharityCategory } from "@/domain/types";
 import { daysUntil, formatInr } from "@/lib/format";
 import { TopBar } from "@/components/ui/navigation";
@@ -34,7 +34,13 @@ const CAT_LABELS: Record<CharityCategory, string> = {
 function CampaignsListInner() {
   const searchParams = useSearchParams();
   const initialCat = searchParams.get("cat") as FilterId | null;
+  const { data: session } = useSession();
   const { data: campaigns, isLoading, isError, refetch } = useCampaigns();
+  const canCreateCampaign =
+    session?.role === "masjid_admin" ||
+    session?.role === "moderator" ||
+    session?.role === "admin" ||
+    session?.role === "super_admin";
   const [filter, setFilter] = useState<FilterId>(
     initialCat === "money" || initialCat === "clothes" || initialCat === "food_supply"
       ? initialCat
@@ -53,6 +59,15 @@ function CampaignsListInner() {
       <TopBar title="I want to give" subtitle="Choose Money, Clothes, or Food Supply" backHref="/charity" />
       <div className="space-y-4 p-4">
         {/* 3 prominent giving options inside "I want to give" */}
+        {canCreateCampaign ? (
+          <Link
+            href="/charity/campaigns/new"
+            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--indigo)] px-4 text-[14px] font-medium text-white hover:bg-[var(--indigo-hover)]"
+          >
+            <IconPlus size={17} stroke={2} />
+            Start a campaign
+          </Link>
+        ) : null}
         <div className="grid grid-cols-3 gap-2.5">
           {GIVE_OPTIONS.map((opt) => {
             const Icon = opt.icon;
@@ -117,7 +132,10 @@ function CampaignsListInner() {
                   <Card className="space-y-2 p-4">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant="neutral">{CAT_LABELS[c.charityCategory]}</Badge>
-                      <VerifiedBadge kind="campaign" label="Verified masjid" />
+                      <VerifiedBadge
+                        kind="campaign"
+                        label={c.masjidVerified ? "Verified masjid" : "Admin verified"}
+                      />
                       {c.status === "completed" ? <Badge variant="open">Completed</Badge> : null}
                       {c.urgency === "urgent" && c.status === "live" ? (
                         <Badge variant="urgent">Urgent</Badge>

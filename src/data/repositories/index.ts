@@ -110,9 +110,11 @@ export interface AnnouncementRepo {
 
 export interface CampaignRepo {
   listLive(): Promise<Campaign[]>;
+  listPending(): Promise<Campaign[]>;
   listAllForMasjid(masjidId: string): Promise<Campaign[]>;
   getById(id: string): Promise<Campaign | null>;
   createCampaign(input: Omit<Campaign, "id" | "createdAt" | "confirmedAmount" | "updates" | "followerCount" | "isDemo">): Promise<Campaign>;
+  moderateCampaign(id: string, decision: "live" | "rejected", reason?: string): Promise<Campaign>;
   addUpdate(campaignId: string, authorId: string, body: string, photoPaths: string[]): Promise<CampaignUpdate>;
   updateStatus(campaignId: string, status: Campaign["status"]): Promise<Campaign>;
 }

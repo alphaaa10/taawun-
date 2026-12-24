@@ -405,6 +405,14 @@ export function useCampaigns() {
   });
 }
 
+export function usePendingCampaigns(enabled = true) {
+  return useQuery({
+    queryKey: ["pendingCampaigns"],
+    queryFn: () => repos.campaign.listPending(),
+    enabled,
+  });
+}
+
 export function useCampaign(id: string) {
   return useQuery({
     queryKey: queryKeys.campaign(id),
@@ -424,6 +432,27 @@ export function useCreateCampaign() {
     ) => repos.campaign.createCampaign(input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.campaigns });
+      qc.invalidateQueries({ queryKey: ["pendingCampaigns"] });
+      qc.invalidateQueries({ queryKey: ["masjidCampaigns"] });
+    },
+  });
+}
+
+export function useModerateCampaign() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      decision,
+      reason,
+    }: {
+      id: string;
+      decision: "live" | "rejected";
+      reason?: string;
+    }) => repos.campaign.moderateCampaign(id, decision, reason),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.campaigns });
+      qc.invalidateQueries({ queryKey: ["pendingCampaigns"] });
       qc.invalidateQueries({ queryKey: ["masjidCampaigns"] });
     },
   });

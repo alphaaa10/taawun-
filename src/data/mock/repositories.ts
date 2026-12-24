@@ -662,6 +662,13 @@ export function createMockRepositories(): TaawunRepositories {
             }),
         );
       },
+      async listPending() {
+        return withMockLatency(() =>
+          getMockState()
+            .campaigns.filter((c) => c.status === "pending")
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+        );
+      },
       async listAllForMasjid(masjidId) {
         return withMockLatency(() =>
           getMockState().campaigns.filter((c) => c.masjidId === masjidId),
@@ -687,6 +694,17 @@ export function createMockRepositories(): TaawunRepositories {
           db.campaigns.unshift(created);
           persistMockState();
           return created;
+        });
+      },
+      async moderateCampaign(id, decision, reason) {
+        return withMockLatency(() => {
+          const db = getMockState();
+          const camp = db.campaigns.find((c) => c.id === id);
+          if (!camp) throw new Error("Campaign not found");
+          camp.status = decision;
+          camp.rejectionReason = decision === "rejected" ? reason ?? undefined : undefined;
+          persistMockState();
+          return camp;
         });
       },
       async addUpdate(campaignId, authorId, body, photoPaths) {
