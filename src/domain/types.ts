@@ -160,6 +160,7 @@ export type MasjidFacility =
 export interface DonationInfo {
   upiId?: string;
   upiName?: string;
+  upiQrUrl?: string;
   bankAccountName?: string;
   bankName?: string;
   bankAccountNumber?: string;

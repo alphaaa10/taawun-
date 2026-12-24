@@ -157,30 +157,47 @@ export default function GiveFlowPage() {
 
         {mode === "upi" ? (
           <Card className="space-y-4 p-5 text-center">
-            {info.upiId ? (
+            {info.upiQrUrl || info.upiId ? (
               <>
                 <div className="mx-auto inline-flex rounded-2xl border border-[var(--border)] bg-white p-4">
-                  <QRCodeSVG value={upiUrl} size={168} fgColor="#1E2A4A" />
+                  {info.upiQrUrl ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={info.upiQrUrl}
+                      alt={info.upiName ? `UPI QR for ${info.upiName}` : "UPI QR code"}
+                      className="h-44 w-44 rounded-lg object-contain"
+                    />
+                  ) : (
+                    <QRCodeSVG value={upiUrl} size={168} fgColor="#1E2A4A" />
+                  )}
                 </div>
-                <div>
-                  <p className="text-[12px] text-[var(--ink-2)]">UPI ID (demo)</p>
-                  <p className="mt-0.5 font-mono text-[15px] font-semibold text-[var(--ink)]">
-                    {info.upiId}
+                {info.upiId ? (
+                  <div>
+                    <p className="text-[12px] text-[var(--ink-2)]">UPI ID</p>
+                    <p className="mt-0.5 font-mono text-[15px] font-semibold text-[var(--ink)]">
+                      {info.upiId}
+                    </p>
+                  </div>
+                ) : null}
+                {info.upiId ? (
+                  <div className="flex gap-2">
+                    <Button variant="secondary" fullWidth onClick={() => copyField("UPI ID", info.upiId)}>
+                      <IconCopy size={17} stroke={1.8} />
+                      Copy UPI ID
+                    </Button>
+                    <a
+                      href={upiUrl}
+                      className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--indigo)] px-4 text-[14px] font-medium text-white hover:bg-[var(--indigo-hover)]"
+                    >
+                      <IconExternalLink size={17} stroke={1.8} />
+                      Open UPI app
+                    </a>
+                  </div>
+                ) : (
+                  <p className="text-[13px] text-[var(--ink-2)]">
+                    Scan this QR code with any UPI app (GPay, PhonePe, Paytm).
                   </p>
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="secondary" fullWidth onClick={() => copyField("UPI ID", info.upiId)}>
-                    <IconCopy size={17} stroke={1.8} />
-                    Copy UPI ID
-                  </Button>
-                  <a
-                    href={upiUrl}
-                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--indigo)] px-4 text-[14px] font-medium text-white hover:bg-[var(--indigo-hover)]"
-                  >
-                    <IconExternalLink size={17} stroke={1.8} />
-                    Open UPI app
-                  </a>
-                </div>
+                )}
               </>
             ) : (
               <p className="text-[14px] text-[var(--ink-2)]">UPI is not listed by this masjid. Try Bank or Cash.</p>

@@ -10,6 +10,7 @@ import { useActiveLocation, useUiStore } from "@/store/ui-store";
 import { TopBar } from "@/components/ui/navigation";
 import { Button, Card, Chip } from "@/components/ui/primitives";
 import { EmptyState } from "@/components/ui/feedback";
+import { AvatarUploader } from "@/components/shared/AvatarUploader";
 
 const ALLOWED_ROLES = new Set(["masjid_admin", "moderator", "admin", "super_admin"]);
 
@@ -31,6 +32,7 @@ export default function NewCampaignPage() {
   const [urgency, setUrgency] = useState<"normal" | "urgent">("normal");
   const [upiId, setUpiId] = useState("");
   const [upiName, setUpiName] = useState("");
+  const [upiQrUrl, setUpiQrUrl] = useState("");
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [cashNote, setCashNote] = useState("");
@@ -73,8 +75,8 @@ export default function NewCampaignPage() {
       setErrorMsg("Please select the masjid for this campaign.");
       return;
     }
-    if (!upiId.trim() && !contactPhone.trim()) {
-      setErrorMsg("Add either a UPI ID or a direct contact phone number.");
+    if (!upiId.trim() && !upiQrUrl && !contactPhone.trim()) {
+      setErrorMsg("Add a UPI ID, a UPI QR image, or a direct contact phone number.");
       return;
     }
 
@@ -82,6 +84,7 @@ export default function NewCampaignPage() {
     const donationInfoOverride: DonationInfo = {
       ...(upiId.trim() ? { upiId: upiId.trim() } : {}),
       ...(upiName.trim() ? { upiName: upiName.trim() } : {}),
+      ...(upiQrUrl ? { upiQrUrl } : {}),
       ...(contactName.trim() ? { cashContactName: contactName.trim() } : {}),
       ...(contactPhone.trim()
         ? { cashContactPhone: contactPhone.trim(), cashContactWhatsapp: contactPhone.trim() }
@@ -290,6 +293,15 @@ export default function NewCampaignPage() {
             onChange={(e) => setUpiName(e.target.value)}
             placeholder="Account / organizer name (optional)"
             className="min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-[15px]"
+          />
+          <AvatarUploader
+            name={upiName || "QR"}
+            value={upiQrUrl}
+            onChange={setUpiQrUrl}
+            label="UPI QR code image (optional)"
+            hint="Upload a screenshot of your PhonePe / GPay / Paytm QR code"
+            shape="rounded"
+            tint="powder"
           />
           <input
             value={contactName}

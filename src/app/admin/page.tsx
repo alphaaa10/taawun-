@@ -223,6 +223,17 @@ export default function AdminQueuePage() {
                     {c.donationInfoOverride?.upiId ? (
                       <div><strong className="text-[var(--ink)]">UPI:</strong> {c.donationInfoOverride.upiId}</div>
                     ) : null}
+                    {c.donationInfoOverride?.upiQrUrl ? (
+                      <div className="pt-1">
+                        <div className="mb-1 font-semibold text-[var(--ink)]">UPI QR code:</div>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={c.donationInfoOverride.upiQrUrl}
+                          alt="Uploaded UPI QR"
+                          className="h-32 w-32 rounded-xl border border-[var(--border)] bg-white object-contain p-1"
+                        />
+                      </div>
+                    ) : null}
                     {c.donationInfoOverride?.cashContactPhone ? (
                       <div>
                         <strong className="text-[var(--ink)]">Contact:</strong>{" "}
