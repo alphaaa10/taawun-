@@ -10,7 +10,7 @@ import { useActiveLocation, useUiStore } from "@/store/ui-store";
 import { formatTime12h } from "@/lib/hours";
 import { formatRelativeDays } from "@/lib/format";
 import { TopBar } from "@/components/ui/navigation";
-import { Button, Card, IconButton, Skeleton } from "@/components/ui/primitives";
+import { Button, Card, IconButton, Skeleton, Avatar } from "@/components/ui/primitives";
 import { Badge, CallButton, DirectionsButton, ErrorState, VerifiedBadge } from "@/components/ui/feedback";
 import { LocationCard } from "@/components/shared/LocationCard";
 
@@ -122,7 +122,10 @@ export default function MasjidDetailPage() {
             {isPrimary ? <Badge variant="open">My masjid</Badge> : null}
             {masjid.isDemo ? <Badge variant="demo">Demo</Badge> : null}
           </div>
-          <h2 className="text-[20px] font-semibold text-[var(--ink)]">{masjid.name}</h2>
+          <div className="flex items-center gap-3">
+            <Avatar name={masjid.name} src={masjid.photoUrl} tint="mint" size="md" className="!rounded-2xl shrink-0" />
+            <h2 className="text-[20px] font-semibold text-[var(--ink)]">{masjid.name}</h2>
+          </div>
           <p className="flex items-start gap-2 text-[14px] text-[var(--ink-2)]">
             <IconMapPin size={17} stroke={1.8} className="mt-0.5 shrink-0 text-[var(--indigo)]" />
             <span>{masjid.addressText}</span>

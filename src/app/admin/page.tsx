@@ -21,8 +21,9 @@ import { APP_CONFIG } from "@/config/app";
 import { useActiveLocation, useUiStore } from "@/store/ui-store";
 import type { MasjidFacility, Profile } from "@/domain/types";
 import { TopBar } from "@/components/ui/navigation";
-import { Button, Card, Chip, Skeleton, Switch } from "@/components/ui/primitives";
+import { Avatar, Button, Card, Chip, Skeleton, Switch } from "@/components/ui/primitives";
 import { Badge, EmptyState } from "@/components/ui/feedback";
+import { AvatarUploader } from "@/components/shared/AvatarUploader";
 
 export default function AdminQueuePage() {
   const qc = useQueryClient();
@@ -61,6 +62,7 @@ export default function AdminQueuePage() {
   const [mAddress, setMAddress] = useState("");
   const [mLocality, setMLocality] = useState(APP_CONFIG.localities[0]?.name ?? "Vasai West");
   const [mPhone, setMPhone] = useState("");
+  const [mPhotoUrl, setMPhotoUrl] = useState("");
   const [mShowPhone, setMShowPhone] = useState(false);
   const [mVerified, setMVerified] = useState(true);
   const [mFacilities, setMFacilities] = useState<MasjidFacility[]>(["wudu_area"]);
@@ -426,6 +428,15 @@ export default function AdminQueuePage() {
                       Cancel
                     </Button>
                   </div>
+                  <AvatarUploader
+                    name={mName || "M"}
+                    value={mPhotoUrl}
+                    onChange={setMPhotoUrl}
+                    label="Masjid logo (optional)"
+                    hint="Square logo or photo of the masjid"
+                    shape="rounded"
+                    tint="mint"
+                  />
                   <input
                     value={mName}
                     onChange={(e) => setMName(e.target.value)}
@@ -542,12 +553,14 @@ export default function AdminQueuePage() {
                           lng: mLng,
                           facilities: mFacilities,
                           phone: mPhone.trim() || undefined,
+                          photoUrl: mPhotoUrl || undefined,
                           showCommitteeContact: mShowPhone,
                           verified: mVerified,
                         });
                         setMName("");
                         setMAddress("");
                         setMPhone("");
+                        setMPhotoUrl("");
                         setMGpsSaved(false);
                         setShowAddMasjid(false);
                         pushToast("Masjid added!", "success");
@@ -577,13 +590,16 @@ export default function AdminQueuePage() {
                 </p>
                 {masjids!.map((m) => (
                   <Card key={m.id} className="flex items-center justify-between gap-3 p-4">
-                    <div className="min-w-0">
-                      <h2 className="truncate text-[15px] font-semibold text-[var(--ink)]">
-                        {m.name}
-                      </h2>
-                      <p className="truncate text-[12px] text-[var(--ink-2)]">
-                        {m.locality} · {m.city}
-                      </p>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar name={m.name} src={m.photoUrl} tint="mint" size="sm" className="!rounded-xl" />
+                      <div className="min-w-0">
+                        <h2 className="truncate text-[15px] font-semibold text-[var(--ink)]">
+                          {m.name}
+                        </h2>
+                        <p className="truncate text-[12px] text-[var(--ink-2)]">
+                          {m.locality} · {m.city}
+                        </p>
+                      </div>
                     </div>
                     <Link href={`/masjid/${m.id}/manage`} className="shrink-0">
                       <Button size="sm">Manage</Button>

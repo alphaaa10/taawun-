@@ -934,6 +934,26 @@ export function createSupabaseRepositories(): TaawunRepositories {
       async createMasjid(input) {
         return withRetry(async () => {
           const { data: userData } = await sb().auth.getUser();
+          const uid = userData.user?.id ?? "admin";
+          let resolvedPhotoUrl: string | null = input.photoUrl || null;
+          if (input.photoUrl?.startsWith("data:")) {
+            try {
+              const blob = dataUrlToBlob(input.photoUrl);
+              const storagePath = `${uid}/masjid-logos/${Date.now()}.webp`;
+              const { error: upErr } = await sb()
+                .storage.from("business-photos")
+                .upload(storagePath, blob, {
+                  contentType: blob.type || "image/webp",
+                  upsert: false,
+                });
+              if (!upErr) {
+                const { data: pub } = sb().storage.from("business-photos").getPublicUrl(storagePath);
+                resolvedPhotoUrl = pub.publicUrl;
+              }
+            } catch {
+              // Keep data URL fallback if upload fails
+            }
+          }
           const slug = `${slugify(input.name)}-${Date.now().toString(36).slice(-4)}`;
           const { data, error } = await sb()
             .from("masjids")
@@ -947,6 +967,7 @@ export function createSupabaseRepositories(): TaawunRepositories {
               phones: input.phone ? [input.phone] : [],
               show_committee_contact: Boolean(input.showCommitteeContact && input.phone),
               facilities: input.facilities,
+              photo_url: resolvedPhotoUrl,
               verified: Boolean(input.verified),
               verified_at: input.verified ? new Date().toISOString() : null,
               verified_by: input.verified ? userData.user?.id ?? null : null,
@@ -965,6 +986,34 @@ export function createSupabaseRepositories(): TaawunRepositories {
           if (patch.addressText) dbPatch.address_text = patch.addressText;
           if (patch.facilities) dbPatch.facilities = patch.facilities;
           if (patch.showCommitteeContact !== undefined) dbPatch.show_committee_contact = patch.showCommitteeContact;
+          if (patch.photoUrl !== undefined) {
+            if (patch.photoUrl === "") {
+              dbPatch.photo_url = null;
+            } else if (patch.photoUrl.startsWith("data:")) {
+              const { data: userData } = await sb().auth.getUser();
+              const uid = userData.user?.id ?? "admin";
+              let uploadedUrl: string = patch.photoUrl;
+              try {
+                const blob = dataUrlToBlob(patch.photoUrl);
+                const storagePath = `${uid}/masjid-logos/${id}-${Date.now()}.webp`;
+                const { error: upErr } = await sb()
+                  .storage.from("business-photos")
+                  .upload(storagePath, blob, {
+                    contentType: blob.type || "image/webp",
+                    upsert: false,
+                  });
+                if (!upErr) {
+                  const { data: pub } = sb().storage.from("business-photos").getPublicUrl(storagePath);
+                  uploadedUrl = pub.publicUrl;
+                }
+              } catch {
+                // Keep data URL fallback if upload fails
+              }
+              dbPatch.photo_url = uploadedUrl;
+            } else {
+              dbPatch.photo_url = patch.photoUrl;
+            }
+          }
           const { data, error } = await sb().from("masjids").update(dbPatch).eq("id", id).select("*").single();
           if (error) throw error;
           return mapMasjid(data as Row);

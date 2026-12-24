@@ -534,6 +534,7 @@ export function createMockRepositories(): TaawunRepositories {
             phones: input.phone ? [input.phone] : [],
             showCommitteeContact: Boolean(input.showCommitteeContact && input.phone),
             facilities: input.facilities as Masjid["facilities"],
+            photoUrl: input.photoUrl || undefined,
             verified: Boolean(input.verified),
             donationInfo: {},
             jamaatTimes: [],

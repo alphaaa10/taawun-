@@ -164,9 +164,18 @@ export default function MasjidHubPage() {
                 <Card className="space-y-2.5 p-4 hover:border-[var(--border-strong)]">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--mint)] text-[var(--mint-ink)]">
-                        <IconBuildingMosque size={20} stroke={1.7} />
-                      </div>
+                      {m.photoUrl ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={m.photoUrl}
+                          alt={m.name}
+                          className="h-10 w-10 shrink-0 rounded-xl border border-[var(--border)] object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--mint)] text-[var(--mint-ink)]">
+                          <IconBuildingMosque size={20} stroke={1.7} />
+                        </div>
+                      )}
                       <div className="min-w-0">
                         <h3 className="truncate text-[16px] font-semibold text-[var(--ink)]">
                           {m.name}

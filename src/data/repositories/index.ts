@@ -103,6 +103,7 @@ export interface MasjidRepo {
     lng: number;
     facilities: string[];
     phone?: string;
+    photoUrl?: string;
     showCommitteeContact?: boolean;
     verified?: boolean;
   }): Promise<Masjid>;

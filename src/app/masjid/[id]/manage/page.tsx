@@ -19,6 +19,16 @@ import type { AnnouncementType, HelpRequestStatus, JamaatPrayerKey } from "@/dom
 import { TopBar } from "@/components/ui/navigation";
 import { Button, Card, SegmentedControl, Skeleton } from "@/components/ui/primitives";
 import { Badge, ErrorState } from "@/components/ui/feedback";
+import { AvatarUploader } from "@/components/shared/AvatarUploader";
+
+const DEFAULT_PRAYERS: Array<{ prayer: JamaatPrayerKey; defaultTime: string }> = [
+  { prayer: "fajr", defaultTime: "05:30" },
+  { prayer: "dhuhr", defaultTime: "13:30" },
+  { prayer: "asr", defaultTime: "17:00" },
+  { prayer: "maghrib", defaultTime: "18:30" },
+  { prayer: "isha", defaultTime: "20:15" },
+  { prayer: "jumuah", defaultTime: "13:45" },
+];
 
 export default function MasjidManagePage() {
   const params = useParams<{ id: string }>();
@@ -40,6 +50,7 @@ export default function MasjidManagePage() {
   const [noticeBody, setNoticeBody] = useState("");
   const [campTitle, setCampTitle] = useState("");
   const [campGoal, setCampGoal] = useState("");
+  const [savingLogo, setSavingLogo] = useState(false);
 
   if (isLoading) {
     return (
@@ -60,10 +71,23 @@ export default function MasjidManagePage() {
   }
 
   const handleSaveJamaat = async () => {
-    const entries = masjid.jamaatTimes.map((e) => ({
+    const sourceRows =
+      masjid.jamaatTimes.length > 0
+        ? masjid.jamaatTimes.map((e) => ({
+            prayer: e.prayer as JamaatPrayerKey,
+            time: times[e.prayer] ?? e.time,
+            khutbahTime: e.khutbahTime,
+          }))
+        : DEFAULT_PRAYERS.map((d) => ({
+            prayer: d.prayer,
+            time: times[d.prayer] ?? d.defaultTime,
+            khutbahTime: undefined,
+          }));
+
+    const entries = sourceRows.map((e) => ({
       masjidId: masjid.id,
-      prayer: e.prayer as JamaatPrayerKey,
-      time: times[e.prayer] ?? e.time,
+      prayer: e.prayer,
+      time: e.time,
       khutbahTime: e.khutbahTime,
       effectiveFrom: effDate,
       updatedBy: session?.userId ?? "admin",
@@ -122,6 +146,31 @@ export default function MasjidManagePage() {
       <TopBar title="Manage masjid" subtitle={masjid.name} backHref={`/masjid/${masjid.id}`} />
 
       <div className="space-y-4 p-4">
+        <Card className="p-4">
+          <AvatarUploader
+            name={masjid.name}
+            value={masjid.photoUrl}
+            label="Masjid logo"
+            hint="Shown on masjid cards and header"
+            shape="rounded"
+            tint="mint"
+            disabled={savingLogo}
+            onChange={async (nextUrl) => {
+              setSavingLogo(true);
+              try {
+                await repos.masjid.updateMasjid(masjid.id, { photoUrl: nextUrl });
+                qc.invalidateQueries({ queryKey: ["masjid", masjid.id] });
+                qc.invalidateQueries({ queryKey: ["masjids"] });
+                pushToast(nextUrl ? "Masjid logo updated" : "Masjid logo removed", "success");
+              } catch {
+                pushToast("Could not update masjid logo", "danger");
+              } finally {
+                setSavingLogo(false);
+              }
+            }}
+          />
+        </Card>
+
         <SegmentedControl<"jamaat" | "notices" | "pledges" | "help">
           options={[
             { value: "jamaat", label: "Jamaat" },
@@ -144,7 +193,10 @@ export default function MasjidManagePage() {
                 className="mt-1 min-h-10 w-full rounded-xl border border-[var(--border-strong)] px-3 text-[14px]"
               />
             </label>
-            {masjid.jamaatTimes.map((entry) => (
+            {(masjid.jamaatTimes.length > 0
+              ? masjid.jamaatTimes.map((e) => ({ id: e.id, prayer: e.prayer, time: e.time }))
+              : DEFAULT_PRAYERS.map((d) => ({ id: d.prayer, prayer: d.prayer, time: d.defaultTime }))
+            ).map((entry) => (
               <div key={entry.id} className="flex items-center justify-between gap-3">
                 <span className="text-[14px] font-medium capitalize text-[var(--ink)]">
                   {entry.prayer}
