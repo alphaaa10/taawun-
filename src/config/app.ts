@@ -15,7 +15,7 @@ export const APP_CONFIG = {
   greetingText: "Assalamu alaikum",
   version: "0.1.0",
   // Put your WhatsApp number here with country code and no "+" or spaces, e.g. "919820012345"
-  developerWhatsapp: "",
+  developerWhatsapp: "917758882887",
   defaultCity: process.env.NEXT_PUBLIC_DEFAULT_CITY ?? "Vasai-Virar",
   defaultState: "Maharashtra",
   defaultLocalityId: "vasai-west",
