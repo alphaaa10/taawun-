@@ -338,6 +338,17 @@ export function useNearbyMasjids(lat: number, lng: number, radiusKm = 50) {
   });
 }
 
+export function useCreateMasjid() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Parameters<typeof repos.masjid.createMasjid>[0]) =>
+      repos.masjid.createMasjid(input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["masjids"] });
+    },
+  });
+}
+
 export function useMasjid(id: string, lat?: number, lng?: number) {
   return useQuery({
     queryKey: queryKeys.masjid(id),

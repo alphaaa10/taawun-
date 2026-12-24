@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { repos } from "@/data";
 import {
   useClaims,
+  useCreateMasjid,
   useModerateBusiness,
   useModerateCampaign,
   useModerateClaim,
@@ -16,10 +17,11 @@ import {
   useResolveReport,
   useSession,
 } from "@/hooks/use-queries";
+import { APP_CONFIG } from "@/config/app";
 import { useActiveLocation, useUiStore } from "@/store/ui-store";
-import type { Profile } from "@/domain/types";
+import type { MasjidFacility, Profile } from "@/domain/types";
 import { TopBar } from "@/components/ui/navigation";
-import { Button, Card, Chip, Skeleton } from "@/components/ui/primitives";
+import { Button, Card, Chip, Skeleton, Switch } from "@/components/ui/primitives";
 import { Badge, EmptyState } from "@/components/ui/feedback";
 
 export default function AdminQueuePage() {
@@ -49,10 +51,22 @@ export default function AdminQueuePage() {
   const modCamp = useModerateCampaign();
   const modClaim = useModerateClaim();
   const resolveRep = useResolveReport();
+  const createMasjid = useCreateMasjid();
   const pushToast = useUiStore((s) => s.pushToast);
 
   const [tab, setTab] = useState<"businesses" | "campaigns" | "claims" | "reports" | "masjids" | "roles">("businesses");
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
+  const [showAddMasjid, setShowAddMasjid] = useState(false);
+  const [mName, setMName] = useState("");
+  const [mAddress, setMAddress] = useState("");
+  const [mLocality, setMLocality] = useState(APP_CONFIG.localities[0]?.name ?? "Vasai West");
+  const [mPhone, setMPhone] = useState("");
+  const [mShowPhone, setMShowPhone] = useState(false);
+  const [mVerified, setMVerified] = useState(true);
+  const [mFacilities, setMFacilities] = useState<MasjidFacility[]>(["wudu_area"]);
+  const [mLat, setMLat] = useState<number>(lat);
+  const [mLng, setMLng] = useState<number>(lng);
+  const [mGpsSaved, setMGpsSaved] = useState(false);
 
   if (!allowed) {
     return (
@@ -402,32 +416,183 @@ export default function AdminQueuePage() {
         ) : null}
 
         {tab === "masjids" ? (
-          masjidsLoading ? (
-            <Skeleton className="h-32 rounded-2xl" />
-          ) : (masjids?.length ?? 0) === 0 ? (
-            <EmptyState title="No verified masjids found yet." />
-          ) : (
-            <div className="space-y-3">
-              <p className="text-[13px] text-[var(--ink-2)]">
-                Select any masjid to update jamaat times, post announcements/janaza notices, confirm donations, or review private help requests.
-              </p>
-              {masjids!.map((m) => (
-                <Card key={m.id} className="flex items-center justify-between gap-3 p-4">
-                  <div className="min-w-0">
-                    <h2 className="truncate text-[15px] font-semibold text-[var(--ink)]">
-                      {m.name}
-                    </h2>
-                    <p className="truncate text-[12px] text-[var(--ink-2)]">
-                      {m.locality} · {m.city}
-                    </p>
+          <div className="space-y-3">
+            {isAdmin ? (
+              showAddMasjid ? (
+                <Card className="space-y-3 p-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-[16px] font-semibold text-[var(--ink)]">Add a masjid</h2>
+                    <Button size="sm" variant="ghost" onClick={() => setShowAddMasjid(false)}>
+                      Cancel
+                    </Button>
                   </div>
-                  <Link href={`/masjid/${m.id}/manage`} className="shrink-0">
-                    <Button size="sm">Manage</Button>
-                  </Link>
+                  <input
+                    value={mName}
+                    onChange={(e) => setMName(e.target.value)}
+                    placeholder="Masjid name *"
+                    className="min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-[14px]"
+                  />
+                  <input
+                    value={mAddress}
+                    onChange={(e) => setMAddress(e.target.value)}
+                    placeholder="Full address *"
+                    className="min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-[14px]"
+                  />
+                  <select
+                    value={mLocality}
+                    onChange={(e) => {
+                      const locName = e.target.value;
+                      setMLocality(locName);
+                      const found = APP_CONFIG.localities.find((l) => l.name === locName);
+                      if (found && !mGpsSaved) {
+                        setMLat(found.lat);
+                        setMLng(found.lng);
+                      }
+                    }}
+                    className="min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[14px]"
+                  >
+                    {APP_CONFIG.localities.map((l) => (
+                      <option key={l.id} value={l.name}>
+                        {l.name}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={mGpsSaved ? "subtle" : "secondary"}
+                    fullWidth
+                    onClick={() => {
+                      if (typeof navigator === "undefined" || !navigator.geolocation) {
+                        pushToast("GPS unavailable — using selected locality", "info");
+                        return;
+                      }
+                      navigator.geolocation.getCurrentPosition(
+                        (pos) => {
+                          setMLat(pos.coords.latitude);
+                          setMLng(pos.coords.longitude);
+                          setMGpsSaved(true);
+                          pushToast("Exact masjid GPS saved", "success");
+                        },
+                        () => pushToast("Could not read GPS — using selected locality", "info"),
+                        { enableHighAccuracy: true, timeout: 8000 },
+                      );
+                    }}
+                  >
+                    {mGpsSaved ? "Exact GPS saved" : "Use my current GPS location (optional)"}
+                  </Button>
+                  <input
+                    type="tel"
+                    value={mPhone}
+                    onChange={(e) => setMPhone(e.target.value)}
+                    placeholder="Committee phone (optional)"
+                    className="min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-[14px]"
+                  />
+                  <div>
+                    <p className="mb-1.5 text-[12px] font-medium text-[var(--ink-2)]">Facilities</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: "wudu_area", label: "Wudu" },
+                          { id: "womens_section", label: "Ladies" },
+                          { id: "parking", label: "Parking" },
+                          { id: "wheelchair_access", label: "Wheelchair" },
+                          { id: "ac", label: "AC" },
+                          { id: "madrasa", label: "Madrasa" },
+                        ] as Array<{ id: MasjidFacility; label: string }>
+                      ).map((f) => {
+                        const active = mFacilities.includes(f.id);
+                        return (
+                          <Chip
+                            key={f.id}
+                            selected={active}
+                            onClick={() =>
+                              setMFacilities((prev) =>
+                                active ? prev.filter((x) => x !== f.id) : [...prev, f.id],
+                              )
+                            }
+                          >
+                            {f.label}
+                          </Chip>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <Switch
+                    label="Show committee phone publicly"
+                    checked={mShowPhone}
+                    onChange={setMShowPhone}
+                  />
+                  <Switch label="Mark as verified masjid" checked={mVerified} onChange={setMVerified} />
+                  <Button
+                    fullWidth
+                    disabled={createMasjid.isPending}
+                    onClick={async () => {
+                      if (mName.trim().length < 3 || mAddress.trim().length < 5) {
+                        pushToast("Enter masjid name and address", "danger");
+                        return;
+                      }
+                      try {
+                        await createMasjid.mutateAsync({
+                          name: mName.trim(),
+                          addressText: mAddress.trim(),
+                          locality: mLocality,
+                          city: APP_CONFIG.defaultCity,
+                          lat: mLat,
+                          lng: mLng,
+                          facilities: mFacilities,
+                          phone: mPhone.trim() || undefined,
+                          showCommitteeContact: mShowPhone,
+                          verified: mVerified,
+                        });
+                        setMName("");
+                        setMAddress("");
+                        setMPhone("");
+                        setMGpsSaved(false);
+                        setShowAddMasjid(false);
+                        pushToast("Masjid added!", "success");
+                      } catch (err) {
+                        pushToast(err instanceof Error ? err.message : "Could not add masjid", "danger");
+                      }
+                    }}
+                  >
+                    {createMasjid.isPending ? "Saving…" : "Save masjid"}
+                  </Button>
                 </Card>
-              ))}
-            </div>
-          )
+              ) : (
+                <Button fullWidth onClick={() => setShowAddMasjid(true)}>
+                  + Add masjid
+                </Button>
+              )
+            ) : null}
+
+            {masjidsLoading ? (
+              <Skeleton className="h-32 rounded-2xl" />
+            ) : (masjids?.length ?? 0) === 0 ? (
+              <EmptyState title="No masjids found yet." />
+            ) : (
+              <div className="space-y-3">
+                <p className="text-[13px] text-[var(--ink-2)]">
+                  Select any masjid to update jamaat times, post announcements/janaza notices, confirm donations, or review private help requests.
+                </p>
+                {masjids!.map((m) => (
+                  <Card key={m.id} className="flex items-center justify-between gap-3 p-4">
+                    <div className="min-w-0">
+                      <h2 className="truncate text-[15px] font-semibold text-[var(--ink)]">
+                        {m.name}
+                      </h2>
+                      <p className="truncate text-[12px] text-[var(--ink-2)]">
+                        {m.locality} · {m.city}
+                      </p>
+                    </div>
+                    <Link href={`/masjid/${m.id}/manage`} className="shrink-0">
+                      <Button size="sm">Manage</Button>
+                    </Link>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
         ) : null}
 
         {tab === "roles" && isSuperAdmin ? (

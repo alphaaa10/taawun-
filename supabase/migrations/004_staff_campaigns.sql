@@ -100,4 +100,10 @@ create policy storage_campaign_write on storage.objects
     and public.can_create_campaign()
   );
 
-select 'Migration 004 applied: staff campaign workflow, RLS policies, and storage policy ready' as result;
+-- 7. Allow admins and super_admins to add new masjids directly from /admin
+drop policy if exists masjids_insert on public.masjids;
+create policy masjids_insert on public.masjids
+  for insert
+  with check (public.is_admin());
+
+select 'Migration 004 applied: staff campaigns, storage policy, and admin masjid creation ready' as result;

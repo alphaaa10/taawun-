@@ -517,6 +517,37 @@ export function createMockRepositories(): TaawunRepositories {
           };
         });
       },
+      async createMasjid(input) {
+        return withMockLatency(() => {
+          const db = getMockState();
+          const now = new Date().toISOString();
+          const id = uid("masjid");
+          const created: Masjid = {
+            id,
+            name: input.name,
+            slug: `${slugify(input.name)}-${Date.now().toString(36).slice(-4)}`,
+            addressText: input.addressText,
+            locality: input.locality,
+            city: input.city,
+            lat: input.lat,
+            lng: input.lng,
+            phones: input.phone ? [input.phone] : [],
+            showCommitteeContact: Boolean(input.showCommitteeContact && input.phone),
+            facilities: input.facilities as Masjid["facilities"],
+            verified: Boolean(input.verified),
+            donationInfo: {},
+            jamaatTimes: [],
+            adminUserIds: [],
+            followerCount: 0,
+            isDemo: true,
+            createdAt: now,
+            updatedAt: now,
+          };
+          db.masjids.unshift(created);
+          persistMockState();
+          return created;
+        });
+      },
       async updateMasjid(id, patch) {
         return withMockLatency(() => {
           const db = getMockState();

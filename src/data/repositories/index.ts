@@ -94,6 +94,18 @@ export interface ReviewRepo {
 export interface MasjidRepo {
   listNearby(lat: number, lng: number, radiusKm?: number): Promise<MasjidWithDistance[]>;
   getById(id: string, lat?: number, lng?: number): Promise<MasjidWithDistance | null>;
+  createMasjid(input: {
+    name: string;
+    addressText: string;
+    locality: string;
+    city: string;
+    lat: number;
+    lng: number;
+    facilities: string[];
+    phone?: string;
+    showCommitteeContact?: boolean;
+    verified?: boolean;
+  }): Promise<Masjid>;
   updateMasjid(id: string, patch: Partial<Masjid>): Promise<Masjid>;
   updateJamaatTimes(masjidId: string, entries: Omit<JamaatTimeEntry, "id" | "updatedAt">[]): Promise<Masjid>;
   submitClaim(masjidId: string, userId: string, userName: string, input: MasjidClaimInputType): Promise<MasjidClaim>;

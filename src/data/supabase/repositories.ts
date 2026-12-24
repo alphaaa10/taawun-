@@ -931,6 +931,33 @@ export function createSupabaseRepositories(): TaawunRepositories {
           };
         });
       },
+      async createMasjid(input) {
+        return withRetry(async () => {
+          const { data: userData } = await sb().auth.getUser();
+          const slug = `${slugify(input.name)}-${Date.now().toString(36).slice(-4)}`;
+          const { data, error } = await sb()
+            .from("masjids")
+            .insert({
+              name: input.name,
+              slug,
+              address_text: input.addressText,
+              locality: input.locality,
+              city: input.city,
+              location: `SRID=4326;POINT(${input.lng} ${input.lat})`,
+              phones: input.phone ? [input.phone] : [],
+              show_committee_contact: Boolean(input.showCommitteeContact && input.phone),
+              facilities: input.facilities,
+              verified: Boolean(input.verified),
+              verified_at: input.verified ? new Date().toISOString() : null,
+              verified_by: input.verified ? userData.user?.id ?? null : null,
+              is_demo: false,
+            })
+            .select("*")
+            .single();
+          if (error) throw error;
+          return mapMasjid(data as Row);
+        });
+      },
       async updateMasjid(id, patch) {
         return withRetry(async () => {
           const dbPatch: Row = {};
