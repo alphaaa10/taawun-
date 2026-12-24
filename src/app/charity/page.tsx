@@ -6,9 +6,10 @@ import {
   IconCalculator,
   IconFriends,
   IconHeartHandshake,
+  IconPlus,
   IconShieldHeart,
 } from "@tabler/icons-react";
-import { useCampaigns } from "@/hooks/use-queries";
+import { useCampaigns, useSession } from "@/hooks/use-queries";
 import type { CharityCategory } from "@/domain/types";
 import { daysUntil, formatInr } from "@/lib/format";
 import { Card, Skeleton, Tile } from "@/components/ui/primitives";
@@ -21,9 +22,15 @@ const CAT_BADGE: Record<CharityCategory, string> = {
 };
 
 export default function CharityHubPage() {
+  const { data: session } = useSession();
   const { data: campaigns, isLoading, isError, refetch } = useCampaigns();
   const active = (campaigns ?? []).filter((c) => c.status === "live");
   const urgent = active.filter((c) => c.urgency === "urgent");
+  const canCreateCampaign =
+    session?.role === "masjid_admin" ||
+    session?.role === "moderator" ||
+    session?.role === "admin" ||
+    session?.role === "super_admin";
 
   return (
     <div className="space-y-5 px-4 pb-24 pt-5 pt-safe">
@@ -94,6 +101,16 @@ export default function CharityHubPage() {
         })}
       </div>
 
+      {canCreateCampaign ? (
+        <Link
+          href="/charity/campaigns/new"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--indigo)] px-4 text-[14px] font-medium text-white hover:bg-[var(--indigo-hover)]"
+        >
+          <IconPlus size={18} stroke={2} />
+          Start a campaign
+        </Link>
+      ) : null}
+
       {/* Urgent needs (amber accent only for genuinely urgent items) */}
       {urgent.length > 0 ? (
         <section className="space-y-2.5">
@@ -155,7 +172,10 @@ export default function CharityHubPage() {
                         <Badge variant={c.urgency === "urgent" ? "urgent" : "neutral"}>
                           {CAT_BADGE[c.charityCategory]}
                         </Badge>
-                        <VerifiedBadge kind="campaign" label="Verified masjid" />
+                        <VerifiedBadge
+                          kind="campaign"
+                          label={c.masjidVerified ? "Verified masjid" : "Admin verified"}
+                        />
                         {left !== undefined && left > 0 ? (
                           <span className="ms-auto text-[12px] text-[var(--ink-2)]">{left}d left</span>
                         ) : null}
