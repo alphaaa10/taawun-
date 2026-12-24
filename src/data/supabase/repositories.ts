@@ -1183,6 +1183,25 @@ export function createSupabaseRepositories(): TaawunRepositories {
       },
       async createCampaign(input) {
         return withRetry(async () => {
+          let donationInfo = input.donationInfoOverride ?? null;
+          if (donationInfo?.upiQrUrl?.startsWith("data:")) {
+            try {
+              const blob = dataUrlToBlob(donationInfo.upiQrUrl);
+              const storagePath = `${input.organizerId}/qr-${Date.now()}.webp`;
+              const { error: upErr } = await sb()
+                .storage.from("campaign-images")
+                .upload(storagePath, blob, {
+                  contentType: blob.type || "image/webp",
+                  upsert: false,
+                });
+              if (!upErr) {
+                const { data: pub } = sb().storage.from("campaign-images").getPublicUrl(storagePath);
+                donationInfo = { ...donationInfo, upiQrUrl: pub.publicUrl };
+              }
+            } catch {
+              // Keep data URL fallback if bucket upload fails
+            }
+          }
           const { data, error } = await sb()
             .from("campaigns")
             .insert({
@@ -1198,7 +1217,7 @@ export function createSupabaseRepositories(): TaawunRepositories {
               deadline: input.deadline ?? null,
               status: input.status,
               cover_url: input.coverUrl ?? null,
-              donation_info: input.donationInfoOverride ?? null,
+              donation_info: donationInfo,
             })
             .select("*")
             .single();

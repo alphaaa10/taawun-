@@ -89,4 +89,15 @@ create policy campaigns_delete on public.campaigns
     or (organizer_id = auth.uid() and status in ('draft', 'pending', 'rejected'))
   );
 
-select 'Migration 004 applied: staff campaign workflow and RLS policies ready' as result;
+-- 6. Storage policy: allow campaign creators to upload QR/cover images into their own folder in campaign-images
+drop policy if exists storage_campaign_write on storage.objects;
+create policy storage_campaign_write on storage.objects
+  for insert
+  with check (
+    bucket_id = 'campaign-images'
+    and auth.uid() is not null
+    and (storage.foldername(name))[1] = auth.uid()::text
+    and public.can_create_campaign()
+  );
+
+select 'Migration 004 applied: staff campaign workflow, RLS policies, and storage policy ready' as result;
