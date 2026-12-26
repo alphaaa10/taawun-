@@ -27,7 +27,7 @@ begin
     phones, show_committee_contact, facilities, verified, verified_at, verified_by,
     donation_info, is_demo
   ) values (
-    'Demo Noor Masjid (Vasai West)',
+    'Demo Jama Masjid (Vasai West)',
     'demo-noor-masjid-vasai-west',
     'Sample Lane 1, Near Demo Market, Vasai West',
     'Vasai West',
@@ -37,7 +37,7 @@ begin
     true,
     array['wudu_area','womens_section','parking','ac','madrasa'],
     true, now(), v_owner_id,
-    '{"upiId":"demo-noor-masjid@example.upi","upiName":"Demo Noor Masjid Trust","cashContactName":"Demo Trustee Desk","cashContactPhone":"+91 90000 00201","cashContactWhatsapp":"+91 90000 00201","cashNote":"Demo office desk after Fajr and Maghrib."}'::jsonb,
+    '{"upiId":"demo-noor-masjid@example.upi","upiName":"Demo Jama Masjid Trust","cashContactName":"Demo Trustee Desk","cashContactPhone":"+91 90000 00201","cashContactWhatsapp":"+91 90000 00201","cashNote":"Demo office desk after Fajr and Maghrib."}'::jsonb,
     true
   )
   on conflict (slug) do update set updated_at = now()
@@ -140,7 +140,7 @@ begin
       'Demo Janaza Prayer Notice',
       'Sample janaza notice for UI testing. Namaz-e-Janaza after Zuhr. Please keep the family in your duas.',
       'Demo Elder (Late)',
-      'Demo Noor Masjid courtyard, Vasai West',
+      'Demo Jama Masjid courtyard, Vasai West',
       now() + interval '3 hours',
       now() + interval '6 hours',
       'live', true

@@ -4,7 +4,7 @@
 insert into public.masjids (name, slug, address_text, locality, city, location, phones, show_committee_contact, facilities, verified, donation_info, is_demo)
 values
   (
-    'Demo Noor Masjid (Vasai West)',
+    'Demo Jama Masjid (Vasai West)',
     'demo-noor-masjid-vasai-west',
     'Sample Lane 1, Near Demo Market, Vasai West',
     'Vasai West',
@@ -14,7 +14,7 @@ values
     true,
     array['wudu_area','womens_section','parking','ac','madrasa'],
     true,
-    '{"upi_id":"demo-noor-masjid@example.upi","upi_name":"Demo Noor Masjid Trust"}'::jsonb,
+    '{"upi_id":"demo-noor-masjid@example.upi","upi_name":"Demo Jama Masjid Trust"}'::jsonb,
     true
   ),
   (

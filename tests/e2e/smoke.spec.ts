@@ -30,8 +30,8 @@ test.describe("Taawun core smoke flows", () => {
   test("masjid prayer times and masjid profile", async ({ page }) => {
     await page.goto("/masjid");
     await expect(page.getByText("Calculated times")).toBeVisible();
-    await expect(page.getByText("Demo Noor Masjid (Vasai West)").first()).toBeVisible();
-    await page.getByText("Demo Noor Masjid (Vasai West)").first().click();
+    await expect(page.getByText("Demo Jama Masjid (Vasai West)").first()).toBeVisible();
+    await page.getByText("Demo Jama Masjid (Vasai West)").first().click();
     await expect(page.getByText("Jamaat timings")).toBeVisible();
   });
 });
