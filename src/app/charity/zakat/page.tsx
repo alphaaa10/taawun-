@@ -1,151 +1,976 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import {
+  IconArchive,
+  IconChevronDown,
+  IconChevronUp,
+  IconDownload,
+  IconPlus,
+  IconPrinter,
+  IconRefresh,
+  IconRotate,
+  IconTrash,
+} from "@tabler/icons-react";
 import { APP_CONFIG } from "@/config/app";
-import { calculateZakat, type NisabStandard } from "@/lib/zakat";
+import {
+  calculateZakatDetailed,
+  formatIndianNumberInput,
+  getGoldRateForPurity,
+  numberToIndianWords,
+  parseIndianNumber,
+  type GoldPurity,
+  type NisabStandard,
+  type ZakatGoldItem,
+  type ZakatLineItem,
+} from "@/lib/zakat";
+import { downloadZakatSummaryPng } from "@/lib/zakat-export";
 import { formatInr } from "@/lib/format";
+import { useUiStore } from "@/store/ui-store";
 import { TopBar } from "@/components/ui/navigation";
 import { Button, Card, SegmentedControl, Switch } from "@/components/ui/primitives";
+import { Badge } from "@/components/ui/feedback";
+
+const ARCHIVE_KEY = "taawun_zakat_archive_v1";
+const RATES_CACHE_KEY = "taawun_metal_rates_v1";
+const DRAFT_KEY = "taawun_zakat_draft_v1";
+
+interface CachedRates {
+  gold24kPerGramInr: number;
+  silverPerGramInr: number;
+  updatedAt: string;
+  source: "live" | "default";
+}
+
+interface ZakatDraftState {
+  cashItems: ZakatLineItem[];
+  goldItems: ZakatGoldItem[];
+  silverItems: ZakatLineItem[];
+  investmentItems: ZakatLineItem[];
+  businessItems: ZakatLineItem[];
+  receivableItems: ZakatLineItem[];
+  deductionItems: ZakatLineItem[];
+  nisabStandard: NisabStandard;
+  goldRateInput: string;
+  silverRateInput: string;
+  heldForLunarYear: boolean;
+}
+
+interface SavedZakatYear {
+  id: string;
+  label: string;
+  savedAt: string;
+  zakatDue: number;
+  netWealth: number;
+  nisabStandard: NisabStandard;
+  state: ZakatDraftState;
+}
+
+function makeEmptyLine(id: string): ZakatLineItem {
+  return { id, label: "", amount: "" };
+}
+
+function makeEmptyGold(id: string): ZakatGoldItem {
+  return { id, label: "", grams: "", purity: "22K" };
+}
+
+function createInitialDraft(): ZakatDraftState {
+  return {
+    cashItems: [makeEmptyLine("cash-1")],
+    goldItems: [makeEmptyGold("gold-1")],
+    silverItems: [makeEmptyLine("silver-1")],
+    investmentItems: [makeEmptyLine("inv-1")],
+    businessItems: [makeEmptyLine("biz-1")],
+    receivableItems: [makeEmptyLine("rec-1")],
+    deductionItems: [makeEmptyLine("ded-1")],
+    nisabStandard: "silver",
+    goldRateInput: formatIndianNumberInput(String(APP_CONFIG.zakat.placeholderGoldPricePerGramInr)),
+    silverRateInput: formatIndianNumberInput(String(APP_CONFIG.zakat.placeholderSilverPricePerGramInr)),
+    heldForLunarYear: true,
+  };
+}
+
+function formatRateDate(iso?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(d);
+}
 
 export default function ZakatCalculatorPage() {
-  const [cashAndBank, setCashAndBank] = useState("");
-  const [goldGrams, setGoldGrams] = useState("");
-  const [silverGrams, setSilverGrams] = useState("");
-  const [investments, setInvestments] = useState("");
-  const [businessInventory, setBusinessInventory] = useState("");
-  const [moneyOwedToYou, setMoneyOwedToYou] = useState("");
-  const [shortTermDebts, setShortTermDebts] = useState("");
-  const [nisabStandard, setNisabStandard] = useState<NisabStandard>("silver");
-  const [goldPrice, setGoldPrice] = useState(String(APP_CONFIG.zakat.placeholderGoldPricePerGramInr));
-  const [silverPrice, setSilverPrice] = useState(String(APP_CONFIG.zakat.placeholderSilverPricePerGramInr));
-  const [heldForLunarYear, setHeldForLunarYear] = useState(true);
+  const pushToast = useUiStore((s) => s.pushToast);
+  const idCounter = useRef(100);
+  const nextId = useCallback((prefix: string) => {
+    idCounter.current += 1;
+    return `${prefix}-${idCounter.current}`;
+  }, []);
+
+  const [draft, setDraft] = useState<ZakatDraftState>(() => createInitialDraft());
+  const [ratesMeta, setRatesMeta] = useState<{ updatedAt?: string; source: "live" | "cached" | "default" }>({
+    source: "default",
+  });
+  const [fetchingRates, setFetchingRates] = useState(false);
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiveLabel, setArchiveLabel] = useState(() => `${new Date().getFullYear()}`);
+  const [savedYears, setSavedYears] = useState<SavedZakatYear[]>([]);
+  const [hydrated, setHydrated] = useState(false);
+
+  const fetchLiveRates = useCallback(
+    async (silent = false) => {
+      setFetchingRates(true);
+      try {
+        const res = await fetch("/api/metal-rates");
+        if (!res.ok) throw new Error("unavailable");
+        const data = (await res.json()) as {
+          gold24kPerGramInr?: number;
+          silverPerGramInr?: number;
+          updatedAt?: string;
+        };
+        if (data.gold24kPerGramInr && data.silverPerGramInr) {
+          const cached: CachedRates = {
+            gold24kPerGramInr: data.gold24kPerGramInr,
+            silverPerGramInr: data.silverPerGramInr,
+            updatedAt: data.updatedAt ?? new Date().toISOString(),
+            source: "live",
+          };
+          try {
+            window.localStorage.setItem(RATES_CACHE_KEY, JSON.stringify(cached));
+          } catch {
+            // ignore storage errors
+          }
+          setDraft((prev) => ({
+            ...prev,
+            goldRateInput: formatIndianNumberInput(String(cached.gold24kPerGramInr)),
+            silverRateInput: formatIndianNumberInput(String(cached.silverPerGramInr)),
+          }));
+          setRatesMeta({ updatedAt: cached.updatedAt, source: "live" });
+          if (!silent) pushToast("Live gold & silver rates updated", "success");
+        }
+      } catch {
+        if (!silent) pushToast("Could not fetch live rates. You can edit them manually.", "info");
+      } finally {
+        setFetchingRates(false);
+      }
+    },
+    [pushToast],
+  );
+
+  // Hydrate saved draft, archived years, and cached rates once on mount
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      let hasDraft = false;
+      try {
+        const rawDraft = window.localStorage.getItem(DRAFT_KEY);
+        if (rawDraft) {
+          const parsed = JSON.parse(rawDraft) as Partial<ZakatDraftState>;
+          setDraft((prev) => ({ ...prev, ...parsed }));
+          hasDraft = true;
+        }
+      } catch {
+        // ignore corrupted draft
+      }
+
+      try {
+        const rawArchive = window.localStorage.getItem(ARCHIVE_KEY);
+        if (rawArchive) {
+          const parsed = JSON.parse(rawArchive) as SavedZakatYear[];
+          if (Array.isArray(parsed)) setSavedYears(parsed);
+        }
+      } catch {
+        // ignore corrupted archive
+      }
+
+      try {
+        const rawRates = window.localStorage.getItem(RATES_CACHE_KEY);
+        if (rawRates) {
+          const cached = JSON.parse(rawRates) as CachedRates;
+          if (cached.gold24kPerGramInr && cached.silverPerGramInr) {
+            setRatesMeta({ updatedAt: cached.updatedAt, source: "cached" });
+            if (!hasDraft) {
+              setDraft((prev) => ({
+                ...prev,
+                goldRateInput: formatIndianNumberInput(String(cached.gold24kPerGramInr)),
+                silverRateInput: formatIndianNumberInput(String(cached.silverPerGramInr)),
+              }));
+            }
+          }
+        }
+      } catch {
+        // ignore
+      }
+
+      setHydrated(true);
+      fetchLiveRates(true);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchLiveRates]);
+
+  // Auto-save working draft locally on device
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } catch {
+      // ignore storage errors
+    }
+  }, [draft, hydrated]);
+
+  const gold24kRate = parseIndianNumber(draft.goldRateInput);
+  const silverRate = parseIndianNumber(draft.silverRateInput);
 
   const result = useMemo(
     () =>
-      calculateZakat({
-        cashAndBank: Number(cashAndBank) || 0,
-        goldGrams: Number(goldGrams) || 0,
-        silverGrams: Number(silverGrams) || 0,
-        investments: Number(investments) || 0,
-        businessInventory: Number(businessInventory) || 0,
-        moneyOwedToYou: Number(moneyOwedToYou) || 0,
-        shortTermDebts: Number(shortTermDebts) || 0,
-        nisabStandard,
-        goldPricePerGram: Number(goldPrice) || 0,
-        silverPricePerGram: Number(silverPrice) || 0,
-        heldForLunarYear,
+      calculateZakatDetailed({
+        cashItems: draft.cashItems,
+        goldItems: draft.goldItems,
+        silverItems: draft.silverItems,
+        investmentItems: draft.investmentItems,
+        businessItems: draft.businessItems,
+        receivableItems: draft.receivableItems,
+        deductionItems: draft.deductionItems,
+        nisabStandard: draft.nisabStandard,
+        gold24kRatePerGram: gold24kRate,
+        silverRatePerGram: silverRate,
+        heldForLunarYear: draft.heldForLunarYear,
       }),
-    [
-      cashAndBank,
-      goldGrams,
-      silverGrams,
-      investments,
-      businessInventory,
-      moneyOwedToYou,
-      shortTermDebts,
-      nisabStandard,
-      goldPrice,
-      silverPrice,
-      heldForLunarYear,
-    ],
+    [draft, gold24kRate, silverRate],
   );
 
-  const numField = (id: string, label: string, val: string, set: (v: string) => void, suffix: string) => (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-[13px] font-medium text-[var(--ink)]">
-        {label}
-      </label>
-      <div className="flex min-h-11 items-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3">
-        <span className="pe-2 text-[13px] text-[var(--ink-2)]">{suffix}</span>
-        <input
-          id={id}
-          type="number"
-          inputMode="decimal"
-          min={0}
-          value={val}
-          onChange={(e) => set(e.target.value)}
-          placeholder="0"
-          className="w-full bg-transparent text-[15px] text-[var(--ink)] focus:outline-none"
-        />
+  const updateLine = (
+    key: "cashItems" | "silverItems" | "investmentItems" | "businessItems" | "receivableItems" | "deductionItems",
+    id: string,
+    patch: Partial<ZakatLineItem>,
+  ) => {
+    setDraft((prev) => ({
+      ...prev,
+      [key]: prev[key].map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    }));
+  };
+
+  const addLine = (
+    key: "cashItems" | "silverItems" | "investmentItems" | "businessItems" | "receivableItems" | "deductionItems",
+  ) => {
+    setDraft((prev) => ({
+      ...prev,
+      [key]: [...prev[key], makeEmptyLine(nextId(key))],
+    }));
+  };
+
+  const removeLine = (
+    key: "cashItems" | "silverItems" | "investmentItems" | "businessItems" | "receivableItems" | "deductionItems",
+    id: string,
+  ) => {
+    setDraft((prev) => {
+      const next = prev[key].filter((item) => item.id !== id);
+      return { ...prev, [key]: next.length > 0 ? next : [makeEmptyLine(nextId(key))] };
+    });
+  };
+
+  const handleReset = () => {
+    if (!confirmReset) {
+      setConfirmReset(true);
+      setTimeout(() => setConfirmReset(false), 4000);
+      return;
+    }
+    const fresh = createInitialDraft();
+    fresh.goldRateInput = draft.goldRateInput;
+    fresh.silverRateInput = draft.silverRateInput;
+    setDraft(fresh);
+    setConfirmReset(false);
+    pushToast("All entries cleared", "info");
+  };
+
+  const handleSaveYear = () => {
+    const cleanLabel = archiveLabel.trim() || `${new Date().getFullYear()}`;
+    const entry: SavedZakatYear = {
+      id: `yr-${Date.now()}`,
+      label: cleanLabel,
+      savedAt: new Date().toISOString(),
+      zakatDue: result.zakatDue,
+      netWealth: result.netWealth,
+      nisabStandard: draft.nisabStandard,
+      state: draft,
+    };
+    const next = [entry, ...savedYears].slice(0, 20);
+    setSavedYears(next);
+    try {
+      window.localStorage.setItem(ARCHIVE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    setArchiveOpen(true);
+    pushToast(`Saved "${cleanLabel}" on this device`, "success");
+  };
+
+  const handleDeleteYear = (id: string) => {
+    const next = savedYears.filter((y) => y.id !== id);
+    setSavedYears(next);
+    try {
+      window.localStorage.setItem(ARCHIVE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    pushToast("Saved year removed", "info");
+  };
+
+  const handleDownloadPng = () => {
+    downloadZakatSummaryPng({
+      label: archiveLabel.trim() || `${new Date().getFullYear()}`,
+      dateFormatted: formatRateDate(new Date().toISOString()),
+      nisabStandard: draft.nisabStandard,
+      gold24kRate,
+      silverRate,
+      heldForLunarYear: draft.heldForLunarYear,
+      result,
+    });
+    pushToast("Summary image downloaded", "success");
+  };
+
+  const renderAmountSection = (opts: {
+    keyName: "cashItems" | "investmentItems" | "businessItems" | "receivableItems" | "deductionItems";
+    title: string;
+    subtitle?: string;
+    hint: string;
+    placeholderLabel: string;
+    subtotal: number;
+    isDeduction?: boolean;
+  }) => (
+    <Card className="space-y-3 p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-semibold text-[var(--ink)]">
+            {opts.title}{" "}
+            {opts.subtitle ? (
+              <span className="font-normal text-[13px] text-[var(--ink-2)]">{opts.subtitle}</span>
+            ) : null}
+          </h2>
+          <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--ink-2)]">{opts.hint}</p>
+        </div>
+        <span
+          className={`shrink-0 rounded-lg px-2 py-1 text-[12px] font-semibold tabular-nums ${
+            opts.isDeduction
+              ? "bg-[var(--danger-bg)] text-[var(--danger)]"
+              : "bg-[var(--page)] text-[var(--ink)]"
+          }`}
+        >
+          {opts.isDeduction && opts.subtotal > 0 ? "- " : ""}
+          {formatInr(opts.subtotal)}
+        </span>
       </div>
-    </div>
+
+      <div className="space-y-2.5">
+        {draft[opts.keyName].map((item) => {
+          const numVal = parseIndianNumber(item.amount);
+          const words = numberToIndianWords(numVal);
+          return (
+            <div key={item.id} className="space-y-1">
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={item.label}
+                  onChange={(e) => updateLine(opts.keyName, item.id, { label: e.target.value })}
+                  placeholder={opts.placeholderLabel}
+                  aria-label={`${opts.title} item name`}
+                  className="min-h-10 w-[42%] rounded-xl border border-[var(--border)] bg-[var(--page)] px-3 text-[13px] text-[var(--ink)] placeholder:text-[var(--ink-2)]/70 focus:border-[var(--indigo)] focus:outline-none"
+                />
+                <div className="flex min-h-10 flex-1 items-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-2.5">
+                  <span className="pe-1.5 text-[13px] text-[var(--ink-2)]">₹</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={item.amount}
+                    onChange={(e) =>
+                      updateLine(opts.keyName, item.id, {
+                        amount: formatIndianNumberInput(e.target.value),
+                      })
+                    }
+                    placeholder="0"
+                    aria-label={`${opts.title} amount`}
+                    className="w-full bg-transparent text-[14px] tabular-nums text-[var(--ink)] focus:outline-none"
+                  />
+                </div>
+                {draft[opts.keyName].length > 1 || item.amount || item.label ? (
+                  <button
+                    type="button"
+                    onClick={() => removeLine(opts.keyName, item.id)}
+                    aria-label="Remove item"
+                    className="no-print inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--ink-2)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger)] cursor-pointer"
+                  >
+                    <IconTrash size={16} stroke={1.7} />
+                  </button>
+                ) : null}
+              </div>
+              {words ? (
+                <p className="ps-1 text-end text-[11px] italic text-[var(--ink-2)]">{words}</p>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+
+      <button
+        type="button"
+        onClick={() => addLine(opts.keyName)}
+        className="no-print inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-[var(--indigo)] hover:bg-[var(--powder)]/35 cursor-pointer"
+      >
+        <IconPlus size={14} stroke={2} />
+        Add another item
+      </button>
+    </Card>
   );
 
   return (
-    <div className="min-h-dvh pb-20">
-      <TopBar title="Zakat calculator" subtitle="Calculated privately on your device" backHref="/charity" />
+    <div className="min-h-dvh pb-24">
+      <div className="no-print">
+        <TopBar
+          title="Zakat calculator"
+          subtitle="100% private · stays on your device"
+          backHref="/charity"
+          right={
+            <button
+              type="button"
+              onClick={handleReset}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[12px] font-medium cursor-pointer ${
+                confirmReset
+                  ? "bg-[var(--danger-bg)] text-[var(--danger)]"
+                  : "text-[var(--ink-2)] hover:bg-[var(--page)] hover:text-[var(--ink)]"
+              }`}
+            >
+              <IconRotate size={14} stroke={1.9} />
+              {confirmReset ? "Tap again" : "Clear"}
+            </button>
+          }
+        />
+      </div>
+
+      {/* Pinned / frozen live summary bar */}
+      <div className="sticky top-14 z-20 border-b border-white/10 bg-[var(--ink)] px-4 py-3 text-white shadow-md">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[11px] uppercase tracking-wide text-white/65">
+              Estimated Zakat (2.5%)
+            </div>
+            <div className="text-[22px] font-semibold leading-tight tracking-tight tabular-nums text-[var(--champagne)]">
+              {formatInr(result.zakatDue)}
+            </div>
+          </div>
+          <div className="text-end">
+            <div className="text-[11px] text-white/65">Net wealth</div>
+            <div className="text-[15px] font-semibold tabular-nums">
+              {formatInr(result.netWealth)}
+            </div>
+            <div className="text-[11px] text-white/70 tabular-nums">
+              Nisab {formatInr(result.nisabThreshold)}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
+          <span className="truncate text-white/80">
+            {!draft.heldForLunarYear
+              ? "Applies after 1 full lunar year above nisab."
+              : result.isAboveNisab
+                ? "Above nisab · 2.5% applies"
+                : "Below nisab threshold"}
+          </span>
+          <button
+            type="button"
+            onClick={() => setBreakdownOpen((v) => !v)}
+            className="no-print inline-flex shrink-0 items-center gap-1 rounded-full bg-white/12 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/20 cursor-pointer"
+          >
+            <span>{breakdownOpen ? "Hide math" : "View math"}</span>
+            {breakdownOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
+          </button>
+        </div>
+
+        {breakdownOpen ? (
+          <div className="mt-3 space-y-1.5 rounded-xl bg-white/10 p-3 text-[12px] text-white/90">
+            <div className="flex justify-between">
+              <span className="text-white/70">Cash & bank balances</span>
+              <span className="tabular-nums">{formatInr(result.cashTotal)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-white/70">Gold ({result.goldGramsTotal} g)</span>
+              <span className="tabular-nums">{formatInr(result.goldValue)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-white/70">Silver ({result.silverGramsTotal} g)</span>
+              <span className="tabular-nums">{formatInr(result.silverValue)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-white/70">Investments & retirement</span>
+              <span className="tabular-nums">{formatInr(result.investmentsTotal)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-white/70">Business & resale property</span>
+              <span className="tabular-nums">{formatInr(result.businessTotal)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-white/70">Money owed to you</span>
+              <span className="tabular-nums">{formatInr(result.receivablesTotal)}</span>
+            </div>
+            <div className="flex justify-between border-t border-white/15 pt-1.5 font-semibold">
+              <span>Total Assets</span>
+              <span className="tabular-nums">{formatInr(result.totalAssets)}</span>
+            </div>
+            <div className="flex justify-between text-white/80">
+              <span>Minus: Debts & bills due now</span>
+              <span className="tabular-nums">- {formatInr(result.totalDeductions)}</span>
+            </div>
+            <div className="flex justify-between border-t border-white/15 pt-1.5 font-semibold">
+              <span>Net Wealth</span>
+              <span className="tabular-nums">{formatInr(result.netWealth)}</span>
+            </div>
+            <div className="flex justify-between text-[var(--champagne)] font-semibold pt-0.5">
+              <span>
+                {result.isZakatable
+                  ? `${formatInr(result.netWealth)} × 2.5%`
+                  : "Zakat due"}
+              </span>
+              <span className="tabular-nums">{formatInr(result.zakatDue)}</span>
+            </div>
+          </div>
+        ) : null}
+      </div>
 
       <div className="space-y-4 p-4">
-        {/* Live result card */}
-        <section className="rounded-2xl bg-[var(--ink)] p-5 text-white">
-          <div className="text-[12px] text-white/70">Estimated Zakat due (2.5%)</div>
-          <div className="mt-1 text-[30px] font-semibold tracking-tight text-[var(--champagne)]">
-            {formatInr(result.zakatDue)}
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/15 pt-3 text-[13px]">
-            <div>
-              <div className="text-white/65">Net wealth</div>
-              <div className="font-semibold">{formatInr(result.netWealth)}</div>
-            </div>
-            <div>
-              <div className="text-white/65">Nisab ({result.nisabGrams} g {nisabStandard})</div>
-              <div className="font-semibold">{formatInr(result.nisabThreshold)}</div>
-            </div>
-          </div>
-          <p className="mt-3 text-[12px] text-white/75">
-            {!heldForLunarYear
-              ? "Zakat applies once net wealth stays above nisab for a full lunar year."
-              : result.isAboveNisab
-                ? "Your net wealth is at or above nisab."
-                : "Your net wealth is currently below the nisab threshold."}
-          </p>
-        </section>
-
+        {/* Live Rates & Nisab */}
         <Card className="space-y-3 p-4">
-          <h2 className="text-[16px] font-semibold text-[var(--ink)]">Nisab standard</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[15px] font-semibold text-[var(--ink)]">Nisab & today’s rates</h2>
+            <button
+              type="button"
+              onClick={() => fetchLiveRates(false)}
+              disabled={fetchingRates}
+              className="no-print inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--ink)] hover:bg-[var(--page)] disabled:opacity-60 cursor-pointer"
+            >
+              <IconRefresh size={13} stroke={1.9} className={fetchingRates ? "animate-spin" : ""} />
+              {fetchingRates ? "Updating…" : "Refresh"}
+            </button>
+          </div>
+
           <SegmentedControl<NisabStandard>
             options={[
               { value: "silver", label: "Silver (612.36 g)" },
               { value: "gold", label: "Gold (87.48 g)" },
             ]}
-            value={nisabStandard}
-            onChange={setNisabStandard}
+            value={draft.nisabStandard}
+            onChange={(val) => setDraft((prev) => ({ ...prev, nisabStandard: val }))}
           />
-          <p className="text-[12px] text-[var(--ink-2)]">
-            Rates below are editable placeholder values from config (not live market prices). Update with today’s local rate.
+          <p className="rounded-xl bg-[var(--page)] p-2.5 text-[12px] leading-relaxed text-[var(--ink-2)]">
+            {draft.nisabStandard === "silver"
+              ? "Silver nisab is the lower and safer threshold — especially when you hold cash, investments, or mixed assets — so more people in need benefit."
+              : "Gold nisab has a much higher threshold. If you own cash, silver, or investments alongside gold, using the silver nisab is generally recommended as the safer option."}
           </p>
+
           <div className="grid grid-cols-2 gap-3">
-            {numField("z-gold-rate", "Gold rate / g", goldPrice, setGoldPrice, "₹")}
-            {numField("z-silver-rate", "Silver rate / g", silverPrice, setSilverPrice, "₹")}
+            <div>
+              <label htmlFor="z-gold-rate" className="mb-1 block text-[12px] font-medium text-[var(--ink)]">
+                24K Gold rate / g
+              </label>
+              <div className="flex min-h-10 items-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-2.5">
+                <span className="pe-1 text-[13px] text-[var(--ink-2)]">₹</span>
+                <input
+                  id="z-gold-rate"
+                  type="text"
+                  inputMode="decimal"
+                  value={draft.goldRateInput}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      goldRateInput: formatIndianNumberInput(e.target.value),
+                    }))
+                  }
+                  className="w-full bg-transparent text-[14px] tabular-nums text-[var(--ink)] focus:outline-none"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="z-silver-rate" className="mb-1 block text-[12px] font-medium text-[var(--ink)]">
+                Silver rate / g
+              </label>
+              <div className="flex min-h-10 items-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-2.5">
+                <span className="pe-1 text-[13px] text-[var(--ink-2)]">₹</span>
+                <input
+                  id="z-silver-rate"
+                  type="text"
+                  inputMode="decimal"
+                  value={draft.silverRateInput}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      silverRateInput: formatIndianNumberInput(e.target.value),
+                    }))
+                  }
+                  className="w-full bg-transparent text-[14px] tabular-nums text-[var(--ink)] focus:outline-none"
+                />
+              </div>
+            </div>
           </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-[var(--ink-2)]">
+            <span>
+              22K: {formatInr(getGoldRateForPurity(gold24kRate, "22K"))}/g · 18K:{" "}
+              {formatInr(getGoldRateForPurity(gold24kRate, "18K"))}/g
+            </span>
+            <span>
+              {ratesMeta.source === "live" || ratesMeta.source === "cached"
+                ? `Updated ${formatRateDate(ratesMeta.updatedAt)}`
+                : "Default estimate"}
+            </span>
+          </div>
+          <p className="text-[11px] text-[var(--ink-2)]">
+            Live rates reflect international spot prices (excludes GST/making charges). Edit anytime for your local jeweller’s rate.
+          </p>
+
           <Switch
             label="Held above nisab for 1 lunar year (hawl)"
-            checked={heldForLunarYear}
-            onChange={setHeldForLunarYear}
+            checked={draft.heldForLunarYear}
+            onChange={(val) => setDraft((prev) => ({ ...prev, heldForLunarYear: val }))}
           />
         </Card>
 
+        {/* Cash & Bank */}
+        {renderAmountSection({
+          keyName: "cashItems",
+          title: "Cash & bank balances",
+          hint: "Include cash at home/wallet, savings & current accounts, fixed deposits (FD), and saved net rental income. Do not include your personal home or unpaid rent not yet received.",
+          placeholderLabel: "e.g. HDFC savings",
+          subtotal: result.cashTotal,
+        })}
+
+        {/* Gold with purity selector per row */}
         <Card className="space-y-3 p-4">
-          <h2 className="text-[16px] font-semibold text-[var(--ink)]">Assets</h2>
-          {numField("z-cash", "Cash & bank balance", cashAndBank, setCashAndBank, "₹")}
-          <div className="grid grid-cols-2 gap-3">
-            {numField("z-gold", "Gold (grams)", goldGrams, setGoldGrams, "g")}
-            {numField("z-silver", "Silver (grams)", silverGrams, setSilverGrams, "g")}
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-semibold text-[var(--ink)]">Gold</h2>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--ink-2)]">
+                Include all gold jewelry (worn or stored), coins, and bars at current gold weight (excluding stone weight). Select purity per item.
+              </p>
+            </div>
+            <span className="shrink-0 rounded-lg bg-[var(--page)] px-2 py-1 text-[12px] font-semibold tabular-nums text-[var(--ink)]">
+              {formatInr(result.goldValue)}
+            </span>
           </div>
-          {numField("z-inv", "Investments & savings", investments, setInvestments, "₹")}
-          {numField("z-biz", "Business inventory", businessInventory, setBusinessInventory, "₹")}
-          {numField("z-owed", "Money owed to you", moneyOwedToYou, setMoneyOwedToYou, "₹")}
+
+          <div className="space-y-2.5">
+            {draft.goldItems.map((item) => {
+              const grams = parseIndianNumber(item.grams);
+              const effRate = getGoldRateForPurity(gold24kRate, item.purity);
+              const rowValue = Math.round(grams * effRate);
+              return (
+                <div key={item.id} className="space-y-1">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={item.label}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          goldItems: prev.goldItems.map((g) =>
+                            g.id === item.id ? { ...g, label: e.target.value } : g,
+                          ),
+                        }))
+                      }
+                      placeholder="e.g. Bangles"
+                      aria-label="Gold item name"
+                      className="min-h-10 min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--page)] px-2.5 text-[13px] text-[var(--ink)] focus:border-[var(--indigo)] focus:outline-none"
+                    />
+                    <select
+                      aria-label="Gold purity"
+                      value={item.purity}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          goldItems: prev.goldItems.map((g) =>
+                            g.id === item.id ? { ...g, purity: e.target.value as GoldPurity } : g,
+                          ),
+                        }))
+                      }
+                      className="min-h-10 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px] font-medium text-[var(--ink)]"
+                    >
+                      <option value="24K">24K</option>
+                      <option value="22K">22K</option>
+                      <option value="18K">18K</option>
+                    </select>
+                    <div className="flex min-h-10 w-24 items-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-2">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={item.grams}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            goldItems: prev.goldItems.map((g) =>
+                              g.id === item.id
+                                ? { ...g, grams: e.target.value.replace(/[^0-9.]/g, "") }
+                                : g,
+                            ),
+                          }))
+                        }
+                        placeholder="0"
+                        aria-label="Gold weight in grams"
+                        className="w-full bg-transparent text-[14px] tabular-nums text-[var(--ink)] focus:outline-none"
+                      />
+                      <span className="ps-1 text-[12px] text-[var(--ink-2)]">g</span>
+                    </div>
+                    {draft.goldItems.length > 1 || item.grams || item.label ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft((prev) => {
+                            const next = prev.goldItems.filter((g) => g.id !== item.id);
+                            return {
+                              ...prev,
+                              goldItems: next.length > 0 ? next : [makeEmptyGold(nextId("gold"))],
+                            };
+                          })
+                        }
+                        aria-label="Remove gold item"
+                        className="no-print inline-flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--ink-2)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger)] cursor-pointer"
+                      >
+                        <IconTrash size={15} stroke={1.7} />
+                      </button>
+                    ) : null}
+                  </div>
+                  <p className="text-end text-[11px] italic text-[var(--ink-2)]">
+                    {item.purity} @ {formatInr(effRate)}/g
+                    {rowValue > 0 ? ` = ${formatInr(rowValue)} (${numberToIndianWords(rowValue)})` : ""}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              setDraft((prev) => ({
+                ...prev,
+                goldItems: [...prev.goldItems, makeEmptyGold(nextId("gold"))],
+              }))
+            }
+            className="no-print inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-[var(--indigo)] hover:bg-[var(--powder)]/35 cursor-pointer"
+          >
+            <IconPlus size={14} stroke={2} />
+            Add another gold item
+          </button>
         </Card>
 
+        {/* Silver */}
         <Card className="space-y-3 p-4">
-          <h2 className="text-[16px] font-semibold text-[var(--ink)]">Deductions</h2>
-          {numField("z-debt", "Short-term debts & bills due", shortTermDebts, setShortTermDebts, "₹")}
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-semibold text-[var(--ink)]">Silver</h2>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--ink-2)]">
+                Include all silver jewelry, utensils, coins, and bars by weight in grams.
+              </p>
+            </div>
+            <span className="shrink-0 rounded-lg bg-[var(--page)] px-2 py-1 text-[12px] font-semibold tabular-nums text-[var(--ink)]">
+              {formatInr(result.silverValue)}
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {draft.silverItems.map((item) => {
+              const grams = parseIndianNumber(item.amount);
+              const rowValue = Math.round(grams * silverRate);
+              return (
+                <div key={item.id} className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={item.label}
+                      onChange={(e) => updateLine("silverItems", item.id, { label: e.target.value })}
+                      placeholder="e.g. Anklets / coins"
+                      aria-label="Silver item name"
+                      className="min-h-10 w-[50%] rounded-xl border border-[var(--border)] bg-[var(--page)] px-3 text-[13px] text-[var(--ink)] focus:border-[var(--indigo)] focus:outline-none"
+                    />
+                    <div className="flex min-h-10 flex-1 items-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-2.5">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={item.amount}
+                        onChange={(e) =>
+                          updateLine("silverItems", item.id, {
+                            amount: e.target.value.replace(/[^0-9.]/g, ""),
+                          })
+                        }
+                        placeholder="0"
+                        aria-label="Silver weight in grams"
+                        className="w-full bg-transparent text-[14px] tabular-nums text-[var(--ink)] focus:outline-none"
+                      />
+                      <span className="ps-1 text-[12px] text-[var(--ink-2)]">g</span>
+                    </div>
+                    {draft.silverItems.length > 1 || item.amount || item.label ? (
+                      <button
+                        type="button"
+                        onClick={() => removeLine("silverItems", item.id)}
+                        aria-label="Remove silver item"
+                        className="no-print inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--ink-2)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger)] cursor-pointer"
+                      >
+                        <IconTrash size={16} stroke={1.7} />
+                      </button>
+                    ) : null}
+                  </div>
+                  {rowValue > 0 ? (
+                    <p className="text-end text-[11px] italic text-[var(--ink-2)]">
+                      = {formatInr(rowValue)} ({numberToIndianWords(rowValue)})
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => addLine("silverItems")}
+            className="no-print inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-[var(--indigo)] hover:bg-[var(--powder)]/35 cursor-pointer"
+          >
+            <IconPlus size={14} stroke={2} />
+            Add another silver item
+          </button>
         </Card>
 
-        <Link href="/charity/campaigns">
-          <Button fullWidth size="lg">Give now to verified campaigns</Button>
-        </Link>
+        {/* Investments & Retirement */}
+        {renderAmountSection({
+          keyName: "investmentItems",
+          title: "Investments & retirement",
+          hint: "Include shares/stocks, mutual funds (MF), ETFs, tradable crypto, bonds, and accessible/withdrawable PF or EPF balance. For long-term shares you don’t trade, consult a scholar if deducting non-zakatable assets.",
+          placeholderLabel: "e.g. Mutual funds",
+          subtotal: result.investmentsTotal,
+        })}
+
+        {/* Business Assets & Resale Property */}
+        {renderAmountSection({
+          keyName: "businessItems",
+          title: "Business assets & resale property",
+          hint: "Include current stock-in-trade, raw materials, finished goods, business cash, and plots/property bought to resell. Do not include shop buildings, machinery, tools, furniture, or vehicles used for work.",
+          placeholderLabel: "e.g. Shop stock",
+          subtotal: result.businessTotal,
+        })}
+
+        {/* Money owed to you */}
+        {renderAmountSection({
+          keyName: "receivableItems",
+          title: "Money owed to you",
+          subtitle: "(money you need to get from others)",
+          hint: "Include loans you expect to recover, unpaid customer invoices, and refundable security deposits. Skip bad/doubtful debts unlikely to be repaid (count only if received later).",
+          placeholderLabel: "e.g. Customer due",
+          subtotal: result.receivablesTotal,
+        })}
+
+        {/* Immediate deductions */}
+        {renderAmountSection({
+          keyName: "deductionItems",
+          title: "Deductions (debts due now)",
+          hint: "Include short-term loans, credit card balances, pending bills/taxes, staff salaries, supplier dues, unpaid past Zakat, and only the current due installment of long-term loans (not the entire multi-year balance).",
+          placeholderLabel: "e.g. Credit card",
+          subtotal: result.totalDeductions,
+          isDeduction: true,
+        })}
+
+        {/* Save / Archive year & Export on device */}
+        <Card className="no-print space-y-3 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[15px] font-semibold text-[var(--ink)]">Save & export (on device)</h2>
+            <Badge variant="neutral">Private</Badge>
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={archiveLabel}
+              onChange={(e) => setArchiveLabel(e.target.value)}
+              placeholder="e.g. 2026 / Ramadan 1447"
+              aria-label="Year or label to save"
+              className="min-h-10 flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[14px] text-[var(--ink)]"
+            />
+            <Button size="sm" variant="secondary" onClick={handleSaveYear}>
+              <IconArchive size={16} stroke={1.8} />
+              Save year
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="sm" variant="secondary" fullWidth onClick={handleDownloadPng}>
+              <IconDownload size={16} stroke={1.8} />
+              Download image
+            </Button>
+            <Button size="sm" variant="secondary" fullWidth onClick={() => window.print()}>
+              <IconPrinter size={16} stroke={1.8} />
+              Print / PDF
+            </Button>
+          </div>
+
+          {savedYears.length > 0 ? (
+            <div className="border-t border-[var(--border)] pt-2.5">
+              <button
+                type="button"
+                onClick={() => setArchiveOpen((v) => !v)}
+                className="flex w-full items-center justify-between text-[13px] font-medium text-[var(--ink)] cursor-pointer"
+              >
+                <span>Saved years ({savedYears.length})</span>
+                {archiveOpen ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
+              </button>
+              {archiveOpen ? (
+                <div className="mt-2.5 space-y-2">
+                  {savedYears.map((yr) => (
+                    <div
+                      key={yr.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--page)] p-2.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-[13px] font-semibold text-[var(--ink)]">
+                          {yr.label}
+                        </div>
+                        <div className="text-[11px] text-[var(--ink-2)]">
+                          Zakat {formatInr(yr.zakatDue)} · Net {formatInr(yr.netWealth)} ·{" "}
+                          {formatRateDate(yr.savedAt)}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setDraft(yr.state);
+                            setArchiveLabel(yr.label);
+                            pushToast(`Loaded "${yr.label}"`, "info");
+                          }}
+                        >
+                          Load
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteYear(yr.id)}
+                          aria-label={`Delete ${yr.label}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-2)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger)] cursor-pointer"
+                        >
+                          <IconTrash size={14} stroke={1.8} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </Card>
+
+        <div className="no-print">
+          <Link href="/charity/campaigns">
+            <Button fullWidth size="lg">Give now to verified campaigns</Button>
+          </Link>
+        </div>
 
         <p className="text-center text-[12px] text-[var(--ink-2)]">
           Nothing entered here leaves your device. Please consult a qualified scholar for special cases.

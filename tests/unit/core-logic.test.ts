@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { getHijriDate, getNextPrayerState } from "@/lib/prayer";
 import { computeQiblaBearing, getCardinalDirection } from "@/lib/qibla";
-import { calculateZakat } from "@/lib/zakat";
+import {
+  calculateZakat,
+  calculateZakatDetailed,
+  formatIndianNumberInput,
+  getGoldRateForPurity,
+  numberToIndianWords,
+} from "@/lib/zakat";
 import { createPresetHours, evaluateOpenNow } from "@/lib/hours";
 import { searchAndRankBusinesses } from "@/lib/ranking";
 import { createSeedState } from "@/data/mock/seed";
@@ -99,6 +105,50 @@ describe("Zakat calculator", () => {
     });
     expect(res.nisabThreshold).toBe(Math.round(87.48 * 8000));
     expect(res.zakatDue).toBe(20000);
+  });
+
+  it("formats Indian commas and live words accurately", () => {
+    expect(formatIndianNumberInput("250000")).toBe("2,50,000");
+    expect(formatIndianNumberInput("12500000.5")).toBe("1,25,00,000.5");
+    expect(numberToIndianWords(250000)).toBe("2 lakh 50 thousand");
+    expect(numberToIndianWords(10500000)).toBe("1 crore 5 lakh");
+    expect(numberToIndianWords(0)).toBe("");
+  });
+
+  it("scales gold purity rates and sums multi-row asset items", () => {
+    expect(getGoldRateForPurity(10000, "24K")).toBe(10000);
+    expect(getGoldRateForPurity(10000, "22K")).toBe(9167);
+    expect(getGoldRateForPurity(10000, "18K")).toBe(7500);
+
+    const res = calculateZakatDetailed({
+      cashItems: [
+        { id: "c1", label: "Bank", amount: "1,00,000" },
+        { id: "c2", label: "Cash", amount: "20,000" },
+      ],
+      goldItems: [
+        { id: "g1", label: "Bangles", grams: "10", purity: "22K" },
+        { id: "g2", label: "Coin", grams: "10", purity: "24K" },
+      ],
+      silverItems: [{ id: "s1", label: "Coins", amount: "100" }],
+      investmentItems: [{ id: "i1", label: "MF", amount: "50,000" }],
+      businessItems: [{ id: "b1", label: "Stock", amount: "30,000" }],
+      receivableItems: [{ id: "r1", label: "Due", amount: "10,000" }],
+      deductionItems: [{ id: "d1", label: "Bill", amount: "10,000" }],
+      nisabStandard: "silver",
+      gold24kRatePerGram: 10000,
+      silverRatePerGram: 100,
+      heldForLunarYear: true,
+    });
+
+    expect(res.cashTotal).toBe(120000);
+    expect(res.goldValue).toBe(Math.round(10 * (10000 * (22 / 24)) + 10 * 10000));
+    expect(res.silverValue).toBe(10000);
+    expect(res.investmentsTotal).toBe(50000);
+    expect(res.businessTotal).toBe(30000);
+    expect(res.receivablesTotal).toBe(10000);
+    expect(res.totalDeductions).toBe(10000);
+    expect(res.isZakatable).toBe(true);
+    expect(res.zakatDue).toBe(Math.round(res.netWealth * 0.025));
   });
 });
 

@@ -140,3 +140,13 @@ body {
 .leaflet-tile-pane {
   filter: saturate(0.75) brightness(1.03) contrast(0.96);
 }
+
+/* Clean print / Save as PDF layout for private Zakat statement */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}
