@@ -116,6 +116,9 @@ export default function ZakatCalculatorPage() {
   });
   const [fetchingRates, setFetchingRates] = useState(false);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
+  const [pillOpen, setPillOpen] = useState(false);
+  const [isPillDetached, setIsPillDetached] = useState(false);
+  const heroRef = useRef<HTMLElement | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveLabel, setArchiveLabel] = useState(() => `${new Date().getFullYear()}`);
@@ -221,6 +224,24 @@ export default function ZakatCalculatorPage() {
       // ignore storage errors
     }
   }, [draft, hydrated]);
+
+  // Smoothly detach compact pill once main summary card scrolls out of view
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const detached = !entry.isIntersecting;
+        setIsPillDetached(detached);
+        if (!detached) setPillOpen(false);
+      },
+      { threshold: 0.15, rootMargin: "-56px 0px 0px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const gold24kRate = parseIndianNumber(draft.goldRateInput);
   const silverRate = parseIndianNumber(draft.silverRateInput);
@@ -450,90 +471,66 @@ export default function ZakatCalculatorPage() {
         />
       </div>
 
-      {/* Pinned / frozen live summary bar */}
-      <div className="sticky top-14 z-20 border-b border-white/10 bg-[var(--ink)] px-4 py-3 text-white shadow-md">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-[11px] uppercase tracking-wide text-white/65">
-              Estimated Zakat (2.5%)
-            </div>
-            <div className="text-[22px] font-semibold leading-tight tracking-tight tabular-nums text-[var(--champagne)]">
-              {formatInr(result.zakatDue)}
-            </div>
-          </div>
-          <div className="text-end">
-            <div className="text-[11px] text-white/65">Net wealth</div>
-            <div className="text-[15px] font-semibold tabular-nums">
-              {formatInr(result.netWealth)}
-            </div>
-            <div className="text-[11px] text-white/70 tabular-nums">
-              Nisab {formatInr(result.nisabThreshold)}
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
-          <span className="truncate text-white/80">
-            {!draft.heldForLunarYear
-              ? "Applies after 1 full lunar year above nisab."
-              : result.isAboveNisab
-                ? "Above nisab · 2.5% applies"
-                : "Below nisab threshold"}
-          </span>
+      {/* Floating curved pill — smoothly detaches when scrolling past main summary card */}
+      <div
+        className={`no-print fixed start-1/2 top-[calc(env(safe-area-inset-top,0px)+64px)] z-30 w-[calc(100%-32px)] max-w-[448px] -translate-x-1/2 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isPillDetached
+            ? "translate-y-0 scale-100 opacity-100 pointer-events-auto"
+            : "-translate-y-6 scale-90 opacity-0 pointer-events-none"
+        }`}
+        aria-hidden={!isPillDetached}
+      >
+        <div className="mx-auto flex w-fit max-w-full items-center gap-3 rounded-full border border-white/15 bg-[var(--ink)]/95 px-4 py-2 text-white shadow-lg backdrop-blur-md">
           <button
             type="button"
-            onClick={() => setBreakdownOpen((v) => !v)}
-            className="no-print inline-flex shrink-0 items-center gap-1 rounded-full bg-white/12 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/20 cursor-pointer"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            className="flex min-w-0 items-center gap-2.5 text-start cursor-pointer"
+            title="Back to summary card"
           >
-            <span>{breakdownOpen ? "Hide math" : "View math"}</span>
-            {breakdownOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
+            <span className="flex items-baseline gap-1">
+              <span className="text-[10px] uppercase tracking-wide text-white/65">Zakat</span>
+              <span className="text-[14px] font-semibold tabular-nums text-[var(--champagne)]">
+                {formatInr(result.zakatDue)}
+              </span>
+            </span>
+            <span className="h-3.5 w-px bg-white/20" aria-hidden="true" />
+            <span className="flex items-baseline gap-1 truncate">
+              <span className="text-[10px] uppercase tracking-wide text-white/65">Net</span>
+              <span className="text-[13px] font-medium tabular-nums text-white/95">
+                {formatInr(result.netWealth)}
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPillOpen((v) => !v)}
+            aria-label={pillOpen ? "Hide calculation math" : "View calculation math"}
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/12 text-white hover:bg-white/20 cursor-pointer"
+          >
+            {pillOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
           </button>
         </div>
 
-        {breakdownOpen ? (
-          <div className="mt-3 space-y-1.5 rounded-xl bg-white/10 p-3 text-[12px] text-white/90">
+        {pillOpen && isPillDetached ? (
+          <div className="mx-auto mt-2 max-w-[360px] space-y-1.5 rounded-2xl border border-white/15 bg-[var(--ink)]/98 p-3.5 text-[12px] text-white/90 shadow-xl backdrop-blur-md">
             <div className="flex justify-between">
-              <span className="text-white/70">Cash & bank balances</span>
-              <span className="tabular-nums">{formatInr(result.cashTotal)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-white/70">Gold ({result.goldGramsTotal} g)</span>
-              <span className="tabular-nums">{formatInr(result.goldValue)}</span>
+              <span className="text-white/70">Total Assets</span>
+              <span className="font-medium tabular-nums">{formatInr(result.totalAssets)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-white/70">Silver ({result.silverGramsTotal} g)</span>
-              <span className="tabular-nums">{formatInr(result.silverValue)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-white/70">Investments & retirement</span>
-              <span className="tabular-nums">{formatInr(result.investmentsTotal)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-white/70">Business & resale property</span>
-              <span className="tabular-nums">{formatInr(result.businessTotal)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-white/70">Money owed to you</span>
-              <span className="tabular-nums">{formatInr(result.receivablesTotal)}</span>
-            </div>
-            <div className="flex justify-between border-t border-white/15 pt-1.5 font-semibold">
-              <span>Total Assets</span>
-              <span className="tabular-nums">{formatInr(result.totalAssets)}</span>
-            </div>
-            <div className="flex justify-between text-white/80">
-              <span>Minus: Debts & bills due now</span>
+              <span className="text-white/70">Minus: Debts due now</span>
               <span className="tabular-nums">- {formatInr(result.totalDeductions)}</span>
             </div>
             <div className="flex justify-between border-t border-white/15 pt-1.5 font-semibold">
               <span>Net Wealth</span>
               <span className="tabular-nums">{formatInr(result.netWealth)}</span>
             </div>
-            <div className="flex justify-between text-[var(--champagne)] font-semibold pt-0.5">
-              <span>
-                {result.isZakatable
-                  ? `${formatInr(result.netWealth)} × 2.5%`
-                  : "Zakat due"}
-              </span>
+            <div className="flex justify-between text-[11px] text-white/70">
+              <span>Nisab ({result.nisabGrams} g {draft.nisabStandard})</span>
+              <span className="tabular-nums">{formatInr(result.nisabThreshold)}</span>
+            </div>
+            <div className="flex justify-between border-t border-white/15 pt-1.5 font-semibold text-[var(--champagne)]">
+              <span>{result.isZakatable ? "Zakat (2.5%)" : "Zakat due"}</span>
               <span className="tabular-nums">{formatInr(result.zakatDue)}</span>
             </div>
           </div>
@@ -541,6 +538,101 @@ export default function ZakatCalculatorPage() {
       </div>
 
       <div className="space-y-4 p-4">
+        {/* Main Estimated Zakat summary card (merges seamlessly with the floating pill) */}
+        <section
+          ref={heroRef}
+          className={`rounded-2xl bg-[var(--ink)] p-5 text-white shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isPillDetached ? "scale-[0.98] opacity-85" : "scale-100 opacity-100"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] uppercase tracking-wide text-white/65">
+                Estimated Zakat due (2.5%)
+              </div>
+              <div className="mt-0.5 text-[28px] font-semibold leading-tight tracking-tight tabular-nums text-[var(--champagne)]">
+                {formatInr(result.zakatDue)}
+              </div>
+            </div>
+            <div className="text-end">
+              <div className="text-[11px] text-white/65">Net wealth</div>
+              <div className="text-[16px] font-semibold tabular-nums">
+                {formatInr(result.netWealth)}
+              </div>
+              <div className="text-[11px] text-white/70 tabular-nums">
+                Nisab {formatInr(result.nisabThreshold)}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/15 pt-2.5 text-[12px]">
+            <span className="truncate text-white/80">
+              {!draft.heldForLunarYear
+                ? "Applies after 1 full lunar year above nisab."
+                : result.isAboveNisab
+                  ? "Above nisab · 2.5% applies"
+                  : "Below nisab threshold"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setBreakdownOpen((v) => !v)}
+              className="no-print inline-flex shrink-0 items-center gap-1 rounded-full bg-white/12 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/20 cursor-pointer"
+            >
+              <span>{breakdownOpen ? "Hide math" : "View math"}</span>
+              {breakdownOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
+            </button>
+          </div>
+
+          {breakdownOpen ? (
+            <div className="mt-3 space-y-1.5 rounded-xl bg-white/10 p-3 text-[12px] text-white/90">
+              <div className="flex justify-between">
+                <span className="text-white/70">Cash & bank balances</span>
+                <span className="tabular-nums">{formatInr(result.cashTotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/70">Gold ({result.goldGramsTotal} g)</span>
+                <span className="tabular-nums">{formatInr(result.goldValue)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/70">Silver ({result.silverGramsTotal} g)</span>
+                <span className="tabular-nums">{formatInr(result.silverValue)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/70">Investments & retirement</span>
+                <span className="tabular-nums">{formatInr(result.investmentsTotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/70">Business & resale property</span>
+                <span className="tabular-nums">{formatInr(result.businessTotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/70">Money owed to you</span>
+                <span className="tabular-nums">{formatInr(result.receivablesTotal)}</span>
+              </div>
+              <div className="flex justify-between border-t border-white/15 pt-1.5 font-semibold">
+                <span>Total Assets</span>
+                <span className="tabular-nums">{formatInr(result.totalAssets)}</span>
+              </div>
+              <div className="flex justify-between text-white/80">
+                <span>Minus: Debts & bills due now</span>
+                <span className="tabular-nums">- {formatInr(result.totalDeductions)}</span>
+              </div>
+              <div className="flex justify-between border-t border-white/15 pt-1.5 font-semibold">
+                <span>Net Wealth</span>
+                <span className="tabular-nums">{formatInr(result.netWealth)}</span>
+              </div>
+              <div className="flex justify-between pt-0.5 font-semibold text-[var(--champagne)]">
+                <span>
+                  {result.isZakatable
+                    ? `${formatInr(result.netWealth)} × 2.5%`
+                    : "Zakat due"}
+                </span>
+                <span className="tabular-nums">{formatInr(result.zakatDue)}</span>
+              </div>
+            </div>
+          ) : null}
+        </section>
+
         {/* Live Rates & Nisab */}
         <Card className="space-y-3 p-4">
           <div className="flex items-center justify-between gap-2">
