@@ -40,7 +40,7 @@ interface CachedRates {
   gold24kPerGramInr: number;
   silverPerGramInr: number;
   updatedAt: string;
-  source: "live" | "default";
+  source: "ibja" | "spot_india_est" | "live" | "default";
 }
 
 interface ZakatDraftState {
@@ -111,7 +111,10 @@ export default function ZakatCalculatorPage() {
   }, []);
 
   const [draft, setDraft] = useState<ZakatDraftState>(() => createInitialDraft());
-  const [ratesMeta, setRatesMeta] = useState<{ updatedAt?: string; source: "live" | "cached" | "default" }>({
+  const [ratesMeta, setRatesMeta] = useState<{
+    updatedAt?: string;
+    source: "ibja" | "spot_india_est" | "cached" | "default";
+  }>({
     source: "default",
   });
   const [fetchingRates, setFetchingRates] = useState(false);
@@ -135,13 +138,15 @@ export default function ZakatCalculatorPage() {
           gold24kPerGramInr?: number;
           silverPerGramInr?: number;
           updatedAt?: string;
+          source?: "ibja" | "spot_india_est";
         };
         if (data.gold24kPerGramInr && data.silverPerGramInr) {
+          const resolvedSource = data.source === "ibja" ? "ibja" : "spot_india_est";
           const cached: CachedRates = {
             gold24kPerGramInr: data.gold24kPerGramInr,
             silverPerGramInr: data.silverPerGramInr,
             updatedAt: data.updatedAt ?? new Date().toISOString(),
-            source: "live",
+            source: resolvedSource,
           };
           try {
             window.localStorage.setItem(RATES_CACHE_KEY, JSON.stringify(cached));
@@ -153,8 +158,8 @@ export default function ZakatCalculatorPage() {
             goldRateInput: formatIndianNumberInput(String(cached.gold24kPerGramInr)),
             silverRateInput: formatIndianNumberInput(String(cached.silverPerGramInr)),
           }));
-          setRatesMeta({ updatedAt: cached.updatedAt, source: "live" });
-          if (!silent) pushToast("Live gold & silver rates updated", "success");
+          setRatesMeta({ updatedAt: cached.updatedAt, source: resolvedSource });
+          if (!silent) pushToast("Indian gold & silver rates updated", "success");
         }
       } catch {
         if (!silent) pushToast("Could not fetch live rates. You can edit them manually.", "info");
@@ -713,13 +718,19 @@ export default function ZakatCalculatorPage() {
               {formatInr(getGoldRateForPurity(gold24kRate, "18K"))}/g
             </span>
             <span>
-              {ratesMeta.source === "live" || ratesMeta.source === "cached"
-                ? `Updated ${formatRateDate(ratesMeta.updatedAt)}`
-                : "Default estimate"}
+              {ratesMeta.source === "ibja"
+                ? `IBJA India · ${formatRateDate(ratesMeta.updatedAt)}`
+                : ratesMeta.source === "spot_india_est"
+                  ? `India est. · ${formatRateDate(ratesMeta.updatedAt)}`
+                  : ratesMeta.source === "cached"
+                    ? `Updated ${formatRateDate(ratesMeta.updatedAt)}`
+                    : "Default estimate"}
             </span>
           </div>
           <p className="text-[11px] text-[var(--ink-2)]">
-            Live rates reflect international spot prices (excludes GST/making charges). Edit anytime for your local jeweller’s rate.
+            {ratesMeta.source === "ibja"
+              ? "Official IBJA India benchmark rate (excl. 3% GST & making charges). Edit anytime for your local jeweller’s rate."
+              : "Estimated India rate adjusted for 15% import duty (excl. 3% GST & making charges). Edit anytime for your local jeweller’s rate."}
           </p>
 
           <Switch
