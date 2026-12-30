@@ -50,9 +50,9 @@ interface ZakatDraftState {
   investmentItems: ZakatLineItem[];
   businessItems: ZakatLineItem[];
   receivableItems: ZakatLineItem[];
-  prevYearZakatAssetItems: ZakatLineItem[];
   deductionItems: ZakatLineItem[];
   prevYearUnpaidZakatItems: ZakatLineItem[];
+  advanceZakatPaidItems: ZakatLineItem[];
   nisabStandard: NisabStandard;
   goldRateInput: string;
   silverRateInput: string;
@@ -85,9 +85,9 @@ function createInitialDraft(): ZakatDraftState {
     investmentItems: [makeEmptyLine("inv-1")],
     businessItems: [makeEmptyLine("biz-1")],
     receivableItems: [makeEmptyLine("rec-1")],
-    prevYearZakatAssetItems: [makeEmptyLine("pyza-1")],
     deductionItems: [makeEmptyLine("ded-1")],
     prevYearUnpaidZakatItems: [makeEmptyLine("pyzu-1")],
+    advanceZakatPaidItems: [makeEmptyLine("advz-1")],
     nisabStandard: "silver",
     goldRateInput: formatIndianNumberInput(String(APP_CONFIG.zakat.placeholderGoldPricePerGramInr)),
     silverRateInput: formatIndianNumberInput(String(APP_CONFIG.zakat.placeholderSilverPricePerGramInr)),
@@ -188,14 +188,14 @@ export default function ZakatCalculatorPage() {
           setDraft((prev) => ({
             ...prev,
             ...parsed,
-            prevYearZakatAssetItems:
-              Array.isArray(parsed.prevYearZakatAssetItems) && parsed.prevYearZakatAssetItems.length > 0
-                ? parsed.prevYearZakatAssetItems
-                : prev.prevYearZakatAssetItems,
             prevYearUnpaidZakatItems:
               Array.isArray(parsed.prevYearUnpaidZakatItems) && parsed.prevYearUnpaidZakatItems.length > 0
                 ? parsed.prevYearUnpaidZakatItems
                 : prev.prevYearUnpaidZakatItems,
+            advanceZakatPaidItems:
+              Array.isArray(parsed.advanceZakatPaidItems) && parsed.advanceZakatPaidItems.length > 0
+                ? parsed.advanceZakatPaidItems
+                : prev.advanceZakatPaidItems,
           }));
           hasDraft = true;
         }
@@ -278,9 +278,9 @@ export default function ZakatCalculatorPage() {
         investmentItems: draft.investmentItems,
         businessItems: draft.businessItems,
         receivableItems: draft.receivableItems,
-        prevYearZakatAssetItems: draft.prevYearZakatAssetItems,
         deductionItems: draft.deductionItems,
         prevYearUnpaidZakatItems: draft.prevYearUnpaidZakatItems,
+        advanceZakatPaidItems: draft.advanceZakatPaidItems,
         nisabStandard: draft.nisabStandard,
         gold24kRatePerGram: gold24kRate,
         silverRatePerGram: silverRate,
@@ -295,9 +295,9 @@ export default function ZakatCalculatorPage() {
     | "investmentItems"
     | "businessItems"
     | "receivableItems"
-    | "prevYearZakatAssetItems"
     | "deductionItems"
-    | "prevYearUnpaidZakatItems";
+    | "prevYearUnpaidZakatItems"
+    | "advanceZakatPaidItems";
 
   const updateLine = (key: AmountSectionKey, id: string, patch: Partial<ZakatLineItem>) => {
     setDraft((prev) => ({
@@ -340,7 +340,7 @@ export default function ZakatCalculatorPage() {
       id: `yr-${Date.now()}`,
       label: cleanLabel,
       savedAt: new Date().toISOString(),
-      zakatDue: result.zakatDue,
+      zakatDue: result.finalZakatPayable,
       netWealth: result.netWealth,
       nisabStandard: draft.nisabStandard,
       state: draft,
@@ -514,9 +514,9 @@ export default function ZakatCalculatorPage() {
             title="Back to summary card"
           >
             <span className="flex items-baseline gap-1">
-              <span className="text-[10px] uppercase tracking-wide text-white/65">Zakat</span>
+              <span className="text-[10px] uppercase tracking-wide text-white/65">Payable</span>
               <span className="text-[14px] font-semibold tabular-nums text-[var(--champagne)]">
-                {formatInr(result.zakatDue)}
+                {formatInr(result.finalZakatPayable)}
               </span>
             </span>
             <span className="h-3.5 w-px bg-white/20" aria-hidden="true" />
@@ -556,9 +556,27 @@ export default function ZakatCalculatorPage() {
               <span className="tabular-nums">{formatInr(result.nisabThreshold)}</span>
             </div>
             <div className="flex justify-between border-t border-white/15 pt-1.5 font-semibold text-[var(--champagne)]">
-              <span>{result.isZakatable ? "Zakat (2.5%)" : "Zakat due"}</span>
+              <span>{result.isZakatable ? "This year (2.5%)" : "This year's Zakat"}</span>
               <span className="tabular-nums">{formatInr(result.zakatDue)}</span>
             </div>
+            {result.prevYearUnpaidZakatTotal > 0 ? (
+              <div className="flex justify-between text-[11px] text-white/85">
+                <span>+ Previous year unpaid Zakat</span>
+                <span className="tabular-nums">+ {formatInr(result.prevYearUnpaidZakatTotal)}</span>
+              </div>
+            ) : null}
+            {result.advanceZakatPaidTotal > 0 ? (
+              <div className="flex justify-between text-[11px] text-white/85">
+                <span>− Advance / excess paid</span>
+                <span className="tabular-nums">- {formatInr(result.advanceZakatPaidTotal)}</span>
+              </div>
+            ) : null}
+            {result.prevYearUnpaidZakatTotal > 0 || result.advanceZakatPaidTotal > 0 ? (
+              <div className="flex justify-between border-t border-white/15 pt-1.5 font-bold text-[var(--champagne)]">
+                <span>Final Payable Now</span>
+                <span className="tabular-nums">{formatInr(result.finalZakatPayable)}</span>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -574,11 +592,18 @@ export default function ZakatCalculatorPage() {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="text-[11px] uppercase tracking-wide text-white/65">
-                Estimated Zakat due (2.5%)
+                Total Zakat Payable Now
               </div>
               <div className="mt-0.5 text-[28px] font-semibold leading-tight tracking-tight tabular-nums text-[var(--champagne)]">
-                {formatInr(result.zakatDue)}
+                {formatInr(result.finalZakatPayable)}
               </div>
+              {result.prevYearUnpaidZakatTotal > 0 || result.advanceZakatPaidTotal > 0 ? (
+                <div className="mt-1 text-[11px] text-white/75 tabular-nums">
+                  This year {formatInr(result.zakatDue)}
+                  {result.prevYearUnpaidZakatTotal > 0 ? ` + Pending ${formatInr(result.prevYearUnpaidZakatTotal)}` : ""}
+                  {result.advanceZakatPaidTotal > 0 ? ` − Paid ${formatInr(result.advanceZakatPaidTotal)}` : ""}
+                </div>
+              ) : null}
             </div>
             <div className="text-end">
               <div className="text-[11px] text-white/65">Net wealth</div>
@@ -635,12 +660,6 @@ export default function ZakatCalculatorPage() {
                 <span className="text-white/70">Money owed to you</span>
                 <span className="tabular-nums">{formatInr(result.receivablesTotal)}</span>
               </div>
-              {result.prevYearZakatAssetTotal > 0 ? (
-                <div className="flex justify-between">
-                  <span className="text-white/70">Previous year Zakat balance</span>
-                  <span className="tabular-nums">{formatInr(result.prevYearZakatAssetTotal)}</span>
-                </div>
-              ) : null}
               <div className="flex justify-between border-t border-white/15 pt-1.5 font-semibold">
                 <span>Total Additions</span>
                 <span className="tabular-nums">{formatInr(result.totalAssets)}</span>
@@ -659,13 +678,29 @@ export default function ZakatCalculatorPage() {
                 <span>Net Wealth</span>
                 <span className="tabular-nums">{formatInr(result.netWealth)}</span>
               </div>
-              <div className="flex justify-between pt-0.5 font-semibold text-[var(--champagne)]">
+              <div className="flex justify-between pt-0.5 font-semibold text-white">
                 <span>
                   {result.isZakatable
-                    ? `${formatInr(result.netWealth)} × 2.5%`
-                    : "Zakat due"}
+                    ? `This year (${formatInr(result.netWealth)} × 2.5%)`
+                    : "This year's Zakat"}
                 </span>
                 <span className="tabular-nums">{formatInr(result.zakatDue)}</span>
+              </div>
+              {result.prevYearUnpaidZakatTotal > 0 ? (
+                <div className="flex justify-between text-white/85">
+                  <span>Plus: Previous year unpaid Zakat</span>
+                  <span className="tabular-nums">+ {formatInr(result.prevYearUnpaidZakatTotal)}</span>
+                </div>
+              ) : null}
+              {result.advanceZakatPaidTotal > 0 ? (
+                <div className="flex justify-between text-white/85">
+                  <span>Minus: Advance / excess Zakat paid</span>
+                  <span className="tabular-nums">- {formatInr(result.advanceZakatPaidTotal)}</span>
+                </div>
+              ) : null}
+              <div className="flex justify-between border-t border-white/15 pt-1.5 font-bold text-[var(--champagne)]">
+                <span>Final Zakat Payable Now</span>
+                <span className="tabular-nums">{formatInr(result.finalZakatPayable)}</span>
               </div>
             </div>
           ) : null}
@@ -808,11 +843,11 @@ export default function ZakatCalculatorPage() {
           >
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[var(--green)] text-[13px] font-bold text-white">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[var(--green)] text-[15px] font-black text-white">
                   +
                 </span>
-                <h2 className="text-[14px] font-bold uppercase tracking-wide text-[var(--green-dark)]">
-                  Additions (Assets)
+                <h2 className="text-[16px] font-black uppercase tracking-wider text-[var(--green-dark)]">
+                  ADDITIONS
                 </h2>
               </div>
               <p className="mt-0.5 text-[11.5px] text-[var(--green-dark)]/80">
@@ -1061,16 +1096,6 @@ export default function ZakatCalculatorPage() {
           placeholderLabel: "e.g. Customer due",
           subtotal: result.receivablesTotal,
         })}
-
-        {/* Previous year Zakat balance (Addition) */}
-        {renderAmountSection({
-          keyName: "prevYearZakatAssetItems",
-          title: "Previous year Zakat balance",
-          subtitle: "(carry-forward / reserve)",
-          hint: "Only enter if you kept a separate Zakat reserve/balance from last year that is NOT already included in your Cash & bank balances above (avoids double counting).",
-          placeholderLabel: "e.g. Carry-forward",
-          subtotal: result.prevYearZakatAssetTotal,
-        })}
             </div>
           ) : null}
         </section>
@@ -1085,11 +1110,11 @@ export default function ZakatCalculatorPage() {
           >
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[var(--danger)] text-[14px] font-bold text-white">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[var(--danger)] text-[16px] font-black text-white">
                   −
                 </span>
-                <h2 className="text-[14px] font-bold uppercase tracking-wide text-[var(--danger)]">
-                  Deductions (Debts Due)
+                <h2 className="text-[16px] font-black uppercase tracking-wider text-[var(--danger)]">
+                  DEDUCTIONS
                 </h2>
               </div>
               <p className="mt-0.5 text-[11.5px] text-[var(--danger)]/85">
@@ -1124,13 +1149,65 @@ export default function ZakatCalculatorPage() {
           keyName: "prevYearUnpaidZakatItems",
           title: "Previous year unpaid Zakat",
           subtitle: "(still pending to pay)",
-          hint: "Enter any Zakat balance still owed from last year (or earlier years). It is subtracted from your net wealth before calculating this year’s 2.5%.",
+          hint: "Subtracted from your net wealth before 2.5% (so you don’t pay Zakat on unpaid Zakat), and automatically added to your Final Zakat Payable below.",
           placeholderLabel: "e.g. 2025 pending",
           subtotal: result.prevYearUnpaidZakatTotal,
           isDeduction: true,
         })}
             </div>
           ) : null}
+        </section>
+
+        {/* STEP 4: Final Zakat Payable Settlement Card */}
+        <section className="overflow-hidden rounded-2xl border border-[var(--champagne)]/45 bg-[var(--surface)] shadow-sm">
+          <div className="flex items-center justify-between gap-2 bg-[var(--cream)] px-4 py-3">
+            <h2 className="text-[14px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
+              Final Zakat Payable
+            </h2>
+            <span className="rounded-lg bg-[var(--ink)] px-2.5 py-1 text-[13px] font-bold tabular-nums text-[var(--champagne)]">
+              {formatInr(result.finalZakatPayable)}
+            </span>
+          </div>
+          <div className="space-y-3 p-4">
+            <div className="space-y-1.5 text-[13px]">
+              <div className="flex justify-between">
+                <span className="text-[var(--ink-2)]">This year’s Zakat (2.5%)</span>
+                <span className="font-semibold tabular-nums text-[var(--ink)]">
+                  {formatInr(result.zakatDue)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[var(--ink-2)]">
+                  + Previous year unpaid Zakat <span className="text-[11px]">(auto-added)</span>
+                </span>
+                <span className="font-semibold tabular-nums text-[var(--ink)]">
+                  + {formatInr(result.prevYearUnpaidZakatTotal)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[var(--ink-2)]">− Advance / excess Zakat already paid</span>
+                <span className="font-semibold tabular-nums text-[var(--ink)]">
+                  − {formatInr(result.advanceZakatPaidTotal)}
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-[var(--border)] pt-2 text-[15px] font-bold text-[var(--ink)]">
+                <span>Total to pay now</span>
+                <span className="tabular-nums">{formatInr(result.finalZakatPayable)}</span>
+              </div>
+            </div>
+
+            <div className="border-t border-[var(--border)] pt-3">
+              {renderAmountSection({
+                keyName: "advanceZakatPaidItems",
+                title: "Advance / excess Zakat already paid",
+                subtitle: "(optional)",
+                hint: "If you paid extra last year or gave advance Zakat during this year, enter it here to deduct directly from your final payable amount.",
+                placeholderLabel: "e.g. Excess paid",
+                subtotal: result.advanceZakatPaidTotal,
+                isDeduction: true,
+              })}
+            </div>
+          </div>
         </section>
 
         {/* Save / Archive year & Export on device */}

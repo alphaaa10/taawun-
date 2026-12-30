@@ -32,9 +32,6 @@ export function downloadZakatSummaryPng(snapshot: ZakatExportSnapshot): void {
       value: formatInr(snapshot.result.businessTotal),
     },
     { label: "Money owed to you", value: formatInr(snapshot.result.receivablesTotal) },
-    ...(snapshot.result.prevYearZakatAssetTotal > 0
-      ? [{ label: "Previous year Zakat balance (added)", value: formatInr(snapshot.result.prevYearZakatAssetTotal) }]
-      : []),
     { label: "Total Additions (Assets)", value: formatInr(snapshot.result.totalAssets), bold: true },
     {
       label: "Less: Immediate debts & bills due",
@@ -55,6 +52,29 @@ export function downloadZakatSummaryPng(snapshot: ZakatExportSnapshot): void {
       label: `Nisab (${snapshot.result.nisabGrams} g ${snapshot.nisabStandard})`,
       value: formatInr(snapshot.result.nisabThreshold),
       muted: true,
+    },
+    { label: "This year's Zakat (2.5%)", value: formatInr(snapshot.result.zakatDue) },
+    ...(snapshot.result.prevYearUnpaidZakatTotal > 0
+      ? [
+          {
+            label: "Plus: Previous year unpaid Zakat",
+            value: `+ ${formatInr(snapshot.result.prevYearUnpaidZakatTotal)}`,
+          },
+        ]
+      : []),
+    ...(snapshot.result.advanceZakatPaidTotal > 0
+      ? [
+          {
+            label: "Less: Advance / excess Zakat paid",
+            value: `- ${formatInr(snapshot.result.advanceZakatPaidTotal)}`,
+            muted: true,
+          },
+        ]
+      : []),
+    {
+      label: "Final Zakat Payable Now",
+      value: formatInr(snapshot.result.finalZakatPayable),
+      bold: true,
     },
   ];
 
@@ -88,7 +108,7 @@ export function downloadZakatSummaryPng(snapshot: ZakatExportSnapshot): void {
 
   ctx.fillStyle = "#FFFFFF";
   ctx.font = "700 34px system-ui, -apple-system, sans-serif";
-  ctx.fillText(`Estimated Zakat: ${formatInr(snapshot.result.zakatDue)}`, 76, 130);
+  ctx.fillText(`Total Zakat Payable: ${formatInr(snapshot.result.finalZakatPayable)}`, 76, 130);
 
   ctx.fillStyle = "rgba(255,255,255,0.75)";
   ctx.font = "400 16px system-ui, -apple-system, sans-serif";
@@ -120,9 +140,9 @@ export function downloadZakatSummaryPng(snapshot: ZakatExportSnapshot): void {
   ctx.fillStyle = snapshot.result.isZakatable ? "#25452E" : "#5B6478";
   ctx.font = "600 17px system-ui, -apple-system, sans-serif";
   const statusText = !snapshot.heldForLunarYear
-    ? "Note: Lunar year (hawl) toggle is off — Zakat due shown as ₹0."
+    ? "Note: Lunar year (hawl) toggle is off — this year's Zakat is ₹0."
     : snapshot.result.isAboveNisab
-      ? `Net wealth × 2.5% = ${formatInr(snapshot.result.zakatDue)} (above ${snapshot.nisabStandard} nisab)`
+      ? `Final payable now: ${formatInr(snapshot.result.finalZakatPayable)} (above ${snapshot.nisabStandard} nisab)`
       : `Net wealth is below the ${snapshot.nisabStandard} nisab threshold.`;
   ctx.fillText(statusText, 76, y + 28);
 
