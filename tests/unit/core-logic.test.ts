@@ -133,7 +133,9 @@ describe("Zakat calculator", () => {
       investmentItems: [{ id: "i1", label: "MF", amount: "50,000" }],
       businessItems: [{ id: "b1", label: "Stock", amount: "30,000" }],
       receivableItems: [{ id: "r1", label: "Due", amount: "10,000" }],
+      prevYearZakatAssetItems: [{ id: "pa1", label: "Saved Zakat reserve", amount: "5,000" }],
       deductionItems: [{ id: "d1", label: "Bill", amount: "10,000" }],
+      prevYearUnpaidZakatItems: [{ id: "pd1", label: "Unpaid Zakat", amount: "3,000" }],
       nisabStandard: "silver",
       gold24kRatePerGram: 10000,
       silverRatePerGram: 100,
@@ -146,7 +148,10 @@ describe("Zakat calculator", () => {
     expect(res.investmentsTotal).toBe(50000);
     expect(res.businessTotal).toBe(30000);
     expect(res.receivablesTotal).toBe(10000);
-    expect(res.totalDeductions).toBe(10000);
+    expect(res.prevYearZakatAssetTotal).toBe(5000);
+    expect(res.debtsTotal).toBe(10000);
+    expect(res.prevYearUnpaidZakatTotal).toBe(3000);
+    expect(res.totalDeductions).toBe(13000);
     expect(res.isZakatable).toBe(true);
     expect(res.zakatDue).toBe(Math.round(res.netWealth * 0.025));
   });

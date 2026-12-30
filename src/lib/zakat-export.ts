@@ -32,12 +32,24 @@ export function downloadZakatSummaryPng(snapshot: ZakatExportSnapshot): void {
       value: formatInr(snapshot.result.businessTotal),
     },
     { label: "Money owed to you", value: formatInr(snapshot.result.receivablesTotal) },
-    { label: "Total Assets", value: formatInr(snapshot.result.totalAssets), bold: true },
+    ...(snapshot.result.prevYearZakatAssetTotal > 0
+      ? [{ label: "Previous year Zakat balance (added)", value: formatInr(snapshot.result.prevYearZakatAssetTotal) }]
+      : []),
+    { label: "Total Additions (Assets)", value: formatInr(snapshot.result.totalAssets), bold: true },
     {
       label: "Less: Immediate debts & bills due",
-      value: `- ${formatInr(snapshot.result.totalDeductions)}`,
+      value: `- ${formatInr(snapshot.result.debtsTotal)}`,
       muted: true,
     },
+    ...(snapshot.result.prevYearUnpaidZakatTotal > 0
+      ? [
+          {
+            label: "Less: Previous year unpaid Zakat",
+            value: `- ${formatInr(snapshot.result.prevYearUnpaidZakatTotal)}`,
+            muted: true,
+          },
+        ]
+      : []),
     { label: "Net Zakatable Wealth", value: formatInr(snapshot.result.netWealth), bold: true },
     {
       label: `Nisab (${snapshot.result.nisabGrams} g ${snapshot.nisabStandard})`,

@@ -56,7 +56,9 @@ export interface ZakatDetailedInputs {
   investmentItems: ZakatLineItem[];
   businessItems: ZakatLineItem[];
   receivableItems: ZakatLineItem[];
+  prevYearZakatAssetItems?: ZakatLineItem[];
   deductionItems: ZakatLineItem[];
+  prevYearUnpaidZakatItems?: ZakatLineItem[];
   nisabStandard: NisabStandard;
   gold24kRatePerGram: number;
   silverRatePerGram: number;
@@ -70,6 +72,9 @@ export interface ZakatDetailedResult extends ZakatResult {
   investmentsTotal: number;
   businessTotal: number;
   receivablesTotal: number;
+  prevYearZakatAssetTotal: number;
+  debtsTotal: number;
+  prevYearUnpaidZakatTotal: number;
 }
 
 export function safeNonNegative(n: number): number {
@@ -224,7 +229,10 @@ export function calculateZakatDetailed(input: ZakatDetailedInputs): ZakatDetaile
   const investmentsTotal = sumLineItems(input.investmentItems);
   const businessTotal = sumLineItems(input.businessItems);
   const receivablesTotal = sumLineItems(input.receivableItems);
-  const totalDeductions = sumLineItems(input.deductionItems);
+  const prevYearZakatAssetTotal = sumLineItems(input.prevYearZakatAssetItems ?? []);
+  const debtsTotal = sumLineItems(input.deductionItems);
+  const prevYearUnpaidZakatTotal = sumLineItems(input.prevYearUnpaidZakatItems ?? []);
+  const totalDeductions = debtsTotal + prevYearUnpaidZakatTotal;
 
   const goldGramsTotal = input.goldItems.reduce((acc, g) => acc + parseIndianNumber(g.grams), 0);
   const goldValue = input.goldItems.reduce((acc, g) => {
@@ -237,7 +245,13 @@ export function calculateZakatDetailed(input: ZakatDetailedInputs): ZakatDetaile
   const silverValue = silverGramsTotal * silverRate;
 
   const totalAssets =
-    cashTotal + goldValue + silverValue + investmentsTotal + businessTotal + receivablesTotal;
+    cashTotal +
+    goldValue +
+    silverValue +
+    investmentsTotal +
+    businessTotal +
+    receivablesTotal +
+    prevYearZakatAssetTotal;
   const netWealth = Math.max(0, totalAssets - totalDeductions);
 
   const nisabGrams =
@@ -259,6 +273,9 @@ export function calculateZakatDetailed(input: ZakatDetailedInputs): ZakatDetaile
     investmentsTotal: Math.round(investmentsTotal),
     businessTotal: Math.round(businessTotal),
     receivablesTotal: Math.round(receivablesTotal),
+    prevYearZakatAssetTotal: Math.round(prevYearZakatAssetTotal),
+    debtsTotal: Math.round(debtsTotal),
+    prevYearUnpaidZakatTotal: Math.round(prevYearUnpaidZakatTotal),
     goldValue: Math.round(goldValue),
     silverValue: Math.round(silverValue),
     totalAssets: Math.round(totalAssets),

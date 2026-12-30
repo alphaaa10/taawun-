@@ -50,7 +50,9 @@ interface ZakatDraftState {
   investmentItems: ZakatLineItem[];
   businessItems: ZakatLineItem[];
   receivableItems: ZakatLineItem[];
+  prevYearZakatAssetItems: ZakatLineItem[];
   deductionItems: ZakatLineItem[];
+  prevYearUnpaidZakatItems: ZakatLineItem[];
   nisabStandard: NisabStandard;
   goldRateInput: string;
   silverRateInput: string;
@@ -83,7 +85,9 @@ function createInitialDraft(): ZakatDraftState {
     investmentItems: [makeEmptyLine("inv-1")],
     businessItems: [makeEmptyLine("biz-1")],
     receivableItems: [makeEmptyLine("rec-1")],
+    prevYearZakatAssetItems: [makeEmptyLine("pyza-1")],
     deductionItems: [makeEmptyLine("ded-1")],
+    prevYearUnpaidZakatItems: [makeEmptyLine("pyzu-1")],
     nisabStandard: "silver",
     goldRateInput: formatIndianNumberInput(String(APP_CONFIG.zakat.placeholderGoldPricePerGramInr)),
     silverRateInput: formatIndianNumberInput(String(APP_CONFIG.zakat.placeholderSilverPricePerGramInr)),
@@ -123,6 +127,9 @@ export default function ZakatCalculatorPage() {
   const [isPillDetached, setIsPillDetached] = useState(false);
   const heroRef = useRef<HTMLElement | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [nisabOpen, setNisabOpen] = useState(true);
+  const [additionsOpen, setAdditionsOpen] = useState(true);
+  const [deductionsOpen, setDeductionsOpen] = useState(true);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveLabel, setArchiveLabel] = useState(() => `${new Date().getFullYear()}`);
   const [savedYears, setSavedYears] = useState<SavedZakatYear[]>([]);
@@ -178,7 +185,18 @@ export default function ZakatCalculatorPage() {
         const rawDraft = window.localStorage.getItem(DRAFT_KEY);
         if (rawDraft) {
           const parsed = JSON.parse(rawDraft) as Partial<ZakatDraftState>;
-          setDraft((prev) => ({ ...prev, ...parsed }));
+          setDraft((prev) => ({
+            ...prev,
+            ...parsed,
+            prevYearZakatAssetItems:
+              Array.isArray(parsed.prevYearZakatAssetItems) && parsed.prevYearZakatAssetItems.length > 0
+                ? parsed.prevYearZakatAssetItems
+                : prev.prevYearZakatAssetItems,
+            prevYearUnpaidZakatItems:
+              Array.isArray(parsed.prevYearUnpaidZakatItems) && parsed.prevYearUnpaidZakatItems.length > 0
+                ? parsed.prevYearUnpaidZakatItems
+                : prev.prevYearUnpaidZakatItems,
+          }));
           hasDraft = true;
         }
       } catch {
@@ -260,7 +278,9 @@ export default function ZakatCalculatorPage() {
         investmentItems: draft.investmentItems,
         businessItems: draft.businessItems,
         receivableItems: draft.receivableItems,
+        prevYearZakatAssetItems: draft.prevYearZakatAssetItems,
         deductionItems: draft.deductionItems,
+        prevYearUnpaidZakatItems: draft.prevYearUnpaidZakatItems,
         nisabStandard: draft.nisabStandard,
         gold24kRatePerGram: gold24kRate,
         silverRatePerGram: silverRate,
@@ -269,30 +289,31 @@ export default function ZakatCalculatorPage() {
     [draft, gold24kRate, silverRate],
   );
 
-  const updateLine = (
-    key: "cashItems" | "silverItems" | "investmentItems" | "businessItems" | "receivableItems" | "deductionItems",
-    id: string,
-    patch: Partial<ZakatLineItem>,
-  ) => {
+  type AmountSectionKey =
+    | "cashItems"
+    | "silverItems"
+    | "investmentItems"
+    | "businessItems"
+    | "receivableItems"
+    | "prevYearZakatAssetItems"
+    | "deductionItems"
+    | "prevYearUnpaidZakatItems";
+
+  const updateLine = (key: AmountSectionKey, id: string, patch: Partial<ZakatLineItem>) => {
     setDraft((prev) => ({
       ...prev,
       [key]: prev[key].map((item) => (item.id === id ? { ...item, ...patch } : item)),
     }));
   };
 
-  const addLine = (
-    key: "cashItems" | "silverItems" | "investmentItems" | "businessItems" | "receivableItems" | "deductionItems",
-  ) => {
+  const addLine = (key: AmountSectionKey) => {
     setDraft((prev) => ({
       ...prev,
       [key]: [...prev[key], makeEmptyLine(nextId(key))],
     }));
   };
 
-  const removeLine = (
-    key: "cashItems" | "silverItems" | "investmentItems" | "businessItems" | "receivableItems" | "deductionItems",
-    id: string,
-  ) => {
+  const removeLine = (key: AmountSectionKey, id: string) => {
     setDraft((prev) => {
       const next = prev[key].filter((item) => item.id !== id);
       return { ...prev, [key]: next.length > 0 ? next : [makeEmptyLine(nextId(key))] };
@@ -360,7 +381,7 @@ export default function ZakatCalculatorPage() {
   };
 
   const renderAmountSection = (opts: {
-    keyName: "cashItems" | "investmentItems" | "businessItems" | "receivableItems" | "deductionItems";
+    keyName: Exclude<AmountSectionKey, "silverItems">;
     title: string;
     subtitle?: string;
     hint: string;
@@ -368,16 +389,16 @@ export default function ZakatCalculatorPage() {
     subtotal: number;
     isDeduction?: boolean;
   }) => (
-    <Card className="space-y-3 p-4">
+    <Card className="space-y-2.5 border-[var(--border)] p-3.5 shadow-none">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold text-[var(--ink)]">
+          <h3 className="text-[14px] font-semibold text-[var(--ink)]">
             {opts.title}{" "}
             {opts.subtitle ? (
-              <span className="font-normal text-[13px] text-[var(--ink-2)]">{opts.subtitle}</span>
+              <span className="font-normal text-[12px] text-[var(--ink-2)]">{opts.subtitle}</span>
             ) : null}
-          </h2>
-          <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--ink-2)]">{opts.hint}</p>
+          </h3>
+          <p className="mt-0.5 text-[11.5px] leading-relaxed text-[var(--ink-2)]">{opts.hint}</p>
         </div>
         <span
           className={`shrink-0 rounded-lg px-2 py-1 text-[12px] font-semibold tabular-nums ${
@@ -614,14 +635,26 @@ export default function ZakatCalculatorPage() {
                 <span className="text-white/70">Money owed to you</span>
                 <span className="tabular-nums">{formatInr(result.receivablesTotal)}</span>
               </div>
+              {result.prevYearZakatAssetTotal > 0 ? (
+                <div className="flex justify-between">
+                  <span className="text-white/70">Previous year Zakat balance</span>
+                  <span className="tabular-nums">{formatInr(result.prevYearZakatAssetTotal)}</span>
+                </div>
+              ) : null}
               <div className="flex justify-between border-t border-white/15 pt-1.5 font-semibold">
-                <span>Total Assets</span>
+                <span>Total Additions</span>
                 <span className="tabular-nums">{formatInr(result.totalAssets)}</span>
               </div>
               <div className="flex justify-between text-white/80">
                 <span>Minus: Debts & bills due now</span>
-                <span className="tabular-nums">- {formatInr(result.totalDeductions)}</span>
+                <span className="tabular-nums">- {formatInr(result.debtsTotal)}</span>
               </div>
+              {result.prevYearUnpaidZakatTotal > 0 ? (
+                <div className="flex justify-between text-white/80">
+                  <span>Minus: Previous year unpaid Zakat</span>
+                  <span className="tabular-nums">- {formatInr(result.prevYearUnpaidZakatTotal)}</span>
+                </div>
+              ) : null}
               <div className="flex justify-between border-t border-white/15 pt-1.5 font-semibold">
                 <span>Net Wealth</span>
                 <span className="tabular-nums">{formatInr(result.netWealth)}</span>
@@ -638,20 +671,54 @@ export default function ZakatCalculatorPage() {
           ) : null}
         </section>
 
-        {/* Live Rates & Nisab */}
-        <Card className="space-y-3 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[15px] font-semibold text-[var(--ink)]">Nisab & today’s rates</h2>
-            <button
-              type="button"
-              onClick={() => fetchLiveRates(false)}
-              disabled={fetchingRates}
-              className="no-print inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--ink)] hover:bg-[var(--page)] disabled:opacity-60 cursor-pointer"
-            >
-              <IconRefresh size={13} stroke={1.9} className={fetchingRates ? "animate-spin" : ""} />
-              {fetchingRates ? "Updating…" : "Refresh"}
-            </button>
-          </div>
+        {/* STEP 1: Collapsible Nisab & Rates */}
+        <section className="overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] shadow-sm">
+          <button
+            type="button"
+            onClick={() => setNisabOpen((v) => !v)}
+            aria-expanded={nisabOpen}
+            className="flex w-full items-center justify-between gap-2 bg-[var(--powder)]/40 px-4 py-3.5 text-start cursor-pointer hover:bg-[var(--powder)]/55 transition-colors"
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-5 items-center rounded-md bg-[var(--indigo)] px-1.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                  Setup
+                </span>
+                <h2 className="text-[14px] font-bold uppercase tracking-wide text-[var(--ink)]">
+                  Nisab & today’s rates
+                </h2>
+              </div>
+              <p className="mt-0.5 truncate text-[11.5px] text-[var(--ink-2)]">
+                {draft.nisabStandard === "silver" ? "Silver" : "Gold"} nisab · 24K {formatInr(gold24kRate)}/g · Silver {formatInr(silverRate)}/g
+              </p>
+            </div>
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/80 text-[var(--ink)]">
+              {nisabOpen ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
+            </span>
+          </button>
+
+          {nisabOpen ? (
+            <div className="space-y-3 border-t border-[var(--border)] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-medium text-[var(--ink-2)]">
+                  {ratesMeta.source === "ibja"
+                    ? `IBJA India · ${formatRateDate(ratesMeta.updatedAt)}`
+                    : ratesMeta.source === "spot_india_est"
+                      ? `India est. · ${formatRateDate(ratesMeta.updatedAt)}`
+                      : ratesMeta.source === "cached"
+                        ? `Updated ${formatRateDate(ratesMeta.updatedAt)}`
+                        : "Default estimate"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => fetchLiveRates(false)}
+                  disabled={fetchingRates}
+                  className="no-print inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--ink)] hover:bg-[var(--page)] disabled:opacity-60 cursor-pointer"
+                >
+                  <IconRefresh size={13} stroke={1.9} className={fetchingRates ? "animate-spin" : ""} />
+                  {fetchingRates ? "Updating…" : "Refresh"}
+                </button>
+              </div>
 
           <SegmentedControl<NisabStandard>
             options={[
@@ -712,20 +779,9 @@ export default function ZakatCalculatorPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-[var(--ink-2)]">
-            <span>
-              22K: {formatInr(getGoldRateForPurity(gold24kRate, "22K"))}/g · 18K:{" "}
-              {formatInr(getGoldRateForPurity(gold24kRate, "18K"))}/g
-            </span>
-            <span>
-              {ratesMeta.source === "ibja"
-                ? `IBJA India · ${formatRateDate(ratesMeta.updatedAt)}`
-                : ratesMeta.source === "spot_india_est"
-                  ? `India est. · ${formatRateDate(ratesMeta.updatedAt)}`
-                  : ratesMeta.source === "cached"
-                    ? `Updated ${formatRateDate(ratesMeta.updatedAt)}`
-                    : "Default estimate"}
-            </span>
+          <div className="text-[11px] text-[var(--ink-2)]">
+            22K: {formatInr(getGoldRateForPurity(gold24kRate, "22K"))}/g · 18K:{" "}
+            {formatInr(getGoldRateForPurity(gold24kRate, "18K"))}/g
           </div>
           <p className="text-[11px] text-[var(--ink-2)]">
             {ratesMeta.source === "ibja"
@@ -738,8 +794,43 @@ export default function ZakatCalculatorPage() {
             checked={draft.heldForLunarYear}
             onChange={(val) => setDraft((prev) => ({ ...prev, heldForLunarYear: val }))}
           />
-        </Card>
+            </div>
+          ) : null}
+        </section>
 
+        {/* STEP 2: Collapsible ADDITIONS (Assets) */}
+        <section className="overflow-hidden rounded-2xl border border-[var(--green)]/30 bg-[var(--surface)] shadow-sm">
+          <button
+            type="button"
+            onClick={() => setAdditionsOpen((v) => !v)}
+            aria-expanded={additionsOpen}
+            className="flex w-full items-center justify-between gap-2 bg-[var(--green-tint)] px-4 py-3.5 text-start cursor-pointer hover:opacity-95 transition-opacity"
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[var(--green)] text-[13px] font-bold text-white">
+                  +
+                </span>
+                <h2 className="text-[14px] font-bold uppercase tracking-wide text-[var(--green-dark)]">
+                  Additions (Assets)
+                </h2>
+              </div>
+              <p className="mt-0.5 text-[11.5px] text-[var(--green-dark)]/80">
+                Cash, gold, silver, investments, business & amounts owed to you
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="rounded-lg bg-white/85 px-2.5 py-1 text-[12px] font-bold tabular-nums text-[var(--green-dark)]">
+                {formatInr(result.totalAssets)}
+              </span>
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/75 text-[var(--green-dark)]">
+                {additionsOpen ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
+              </span>
+            </div>
+          </button>
+
+          {additionsOpen ? (
+            <div className="space-y-3 border-t border-[var(--green)]/20 bg-[var(--page)]/50 p-3">
         {/* Cash & Bank */}
         {renderAmountSection({
           keyName: "cashItems",
@@ -750,11 +841,11 @@ export default function ZakatCalculatorPage() {
         })}
 
         {/* Gold with purity selector per row */}
-        <Card className="space-y-3 p-4">
+        <Card className="space-y-2.5 border-[var(--border)] p-3.5 shadow-none">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="text-[15px] font-semibold text-[var(--ink)]">Gold</h2>
-              <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--ink-2)]">
+              <h3 className="text-[14px] font-semibold text-[var(--ink)]">Gold</h3>
+              <p className="mt-0.5 text-[11.5px] leading-relaxed text-[var(--ink-2)]">
                 Include all gold jewelry (worn or stored), coins, and bars at current gold weight (excluding stone weight). Select purity per item.
               </p>
             </div>
@@ -868,11 +959,11 @@ export default function ZakatCalculatorPage() {
         </Card>
 
         {/* Silver */}
-        <Card className="space-y-3 p-4">
+        <Card className="space-y-2.5 border-[var(--border)] p-3.5 shadow-none">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="text-[15px] font-semibold text-[var(--ink)]">Silver</h2>
-              <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--ink-2)]">
+              <h3 className="text-[14px] font-semibold text-[var(--ink)]">Silver</h3>
+              <p className="mt-0.5 text-[11.5px] leading-relaxed text-[var(--ink-2)]">
                 Include all silver jewelry, utensils, coins, and bars by weight in grams.
               </p>
             </div>
@@ -971,15 +1062,76 @@ export default function ZakatCalculatorPage() {
           subtotal: result.receivablesTotal,
         })}
 
+        {/* Previous year Zakat balance (Addition) */}
+        {renderAmountSection({
+          keyName: "prevYearZakatAssetItems",
+          title: "Previous year Zakat balance",
+          subtitle: "(carry-forward / reserve)",
+          hint: "Only enter if you kept a separate Zakat reserve/balance from last year that is NOT already included in your Cash & bank balances above (avoids double counting).",
+          placeholderLabel: "e.g. Carry-forward",
+          subtotal: result.prevYearZakatAssetTotal,
+        })}
+            </div>
+          ) : null}
+        </section>
+
+        {/* STEP 3: Collapsible DEDUCTIONS (Debts & Obligations) */}
+        <section className="overflow-hidden rounded-2xl border border-[var(--danger)]/30 bg-[var(--surface)] shadow-sm">
+          <button
+            type="button"
+            onClick={() => setDeductionsOpen((v) => !v)}
+            aria-expanded={deductionsOpen}
+            className="flex w-full items-center justify-between gap-2 bg-[var(--danger-bg)] px-4 py-3.5 text-start cursor-pointer hover:opacity-95 transition-opacity"
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[var(--danger)] text-[14px] font-bold text-white">
+                  −
+                </span>
+                <h2 className="text-[14px] font-bold uppercase tracking-wide text-[var(--danger)]">
+                  Deductions (Debts Due)
+                </h2>
+              </div>
+              <p className="mt-0.5 text-[11.5px] text-[var(--danger)]/85">
+                Immediate debts, bills due now & previous year unpaid Zakat
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="rounded-lg bg-white/85 px-2.5 py-1 text-[12px] font-bold tabular-nums text-[var(--danger)]">
+                {result.totalDeductions > 0 ? "- " : ""}
+                {formatInr(result.totalDeductions)}
+              </span>
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/75 text-[var(--danger)]">
+                {deductionsOpen ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
+              </span>
+            </div>
+          </button>
+
+          {deductionsOpen ? (
+            <div className="space-y-3 border-t border-[var(--danger)]/20 bg-[var(--page)]/50 p-3">
         {/* Immediate deductions */}
         {renderAmountSection({
           keyName: "deductionItems",
-          title: "Deductions (debts due now)",
-          hint: "Include short-term loans, credit card balances, pending bills/taxes, staff salaries, supplier dues, unpaid past Zakat, and only the current due installment of long-term loans (not the entire multi-year balance).",
+          title: "Immediate debts & bills due now",
+          hint: "Include short-term loans, credit card balances, pending bills/taxes, staff salaries, supplier dues, and only the current due installment of long-term loans (not the entire multi-year balance).",
           placeholderLabel: "e.g. Credit card",
-          subtotal: result.totalDeductions,
+          subtotal: result.debtsTotal,
           isDeduction: true,
         })}
+
+        {/* Previous year unpaid Zakat (Deduction) */}
+        {renderAmountSection({
+          keyName: "prevYearUnpaidZakatItems",
+          title: "Previous year unpaid Zakat",
+          subtitle: "(still pending to pay)",
+          hint: "Enter any Zakat balance still owed from last year (or earlier years). It is subtracted from your net wealth before calculating this year’s 2.5%.",
+          placeholderLabel: "e.g. 2025 pending",
+          subtotal: result.prevYearUnpaidZakatTotal,
+          isDeduction: true,
+        })}
+            </div>
+          ) : null}
+        </section>
 
         {/* Save / Archive year & Export on device */}
         <Card className="no-print space-y-3 p-4">
