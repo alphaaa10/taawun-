@@ -1118,13 +1118,13 @@ export default function ZakatCalculatorPage() {
                 </h2>
               </div>
               <p className="mt-0.5 text-[11.5px] text-[var(--danger)]/85">
-                Immediate debts, bills due now & previous year unpaid Zakat
+                Immediate debts & bills due now
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <span className="rounded-lg bg-white/85 px-2.5 py-1 text-[12px] font-bold tabular-nums text-[var(--danger)]">
-                {result.totalDeductions > 0 ? "- " : ""}
-                {formatInr(result.totalDeductions)}
+                {result.debtsTotal > 0 ? "- " : ""}
+                {formatInr(result.debtsTotal)}
               </span>
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/75 text-[var(--danger)]">
                 {deductionsOpen ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
@@ -1138,20 +1138,9 @@ export default function ZakatCalculatorPage() {
         {renderAmountSection({
           keyName: "deductionItems",
           title: "Immediate debts & bills due now",
-          hint: "Include short-term loans, credit card balances, pending bills/taxes, staff salaries, supplier dues, and only the current due installment of long-term loans (not the entire multi-year balance).",
+          hint: "Include short-term loans, credit card balances, pending bills/taxes, staff salaries, supplier dues, and only the current due installment of long-term loans (not the entire multi-year balance). Previous year unpaid Zakat is entered in Final Zakat Payable below.",
           placeholderLabel: "e.g. Credit card",
           subtotal: result.debtsTotal,
-          isDeduction: true,
-        })}
-
-        {/* Previous year unpaid Zakat (Deduction) */}
-        {renderAmountSection({
-          keyName: "prevYearUnpaidZakatItems",
-          title: "Previous year unpaid Zakat",
-          subtitle: "(still pending to pay)",
-          hint: "Subtracted from your net wealth before 2.5% (so you don’t pay Zakat on unpaid Zakat), and automatically added to your Final Zakat Payable below.",
-          placeholderLabel: "e.g. 2025 pending",
-          subtotal: result.prevYearUnpaidZakatTotal,
           isDeduction: true,
         })}
             </div>
@@ -1178,7 +1167,7 @@ export default function ZakatCalculatorPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--ink-2)]">
-                  + Previous year unpaid Zakat <span className="text-[11px]">(auto-added)</span>
+                  + Previous year unpaid Zakat
                 </span>
                 <span className="font-semibold tabular-nums text-[var(--ink)]">
                   + {formatInr(result.prevYearUnpaidZakatTotal)}
@@ -1196,7 +1185,7 @@ export default function ZakatCalculatorPage() {
               </div>
             </div>
 
-            <div className="border-t border-[var(--border)] pt-3">
+            <div className="space-y-3 border-t border-[var(--border)] pt-3">
               {renderAmountSection({
                 keyName: "advanceZakatPaidItems",
                 title: "Advance / excess Zakat already paid",
@@ -1205,6 +1194,15 @@ export default function ZakatCalculatorPage() {
                 placeholderLabel: "e.g. Excess paid",
                 subtotal: result.advanceZakatPaidTotal,
                 isDeduction: true,
+              })}
+
+              {renderAmountSection({
+                keyName: "prevYearUnpaidZakatItems",
+                title: "Previous year unpaid Zakat",
+                subtitle: "(still pending to pay)",
+                hint: "Added to your final payable amount above — and automatically subtracted from your net wealth before 2.5% so you don’t pay Zakat on unpaid Zakat.",
+                placeholderLabel: "e.g. 2025 pending",
+                subtotal: result.prevYearUnpaidZakatTotal,
               })}
             </div>
           </div>
